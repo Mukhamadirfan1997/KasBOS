@@ -66,7 +66,10 @@ pengguna. Data ARKAS tidak diubah.
 - Tes PHP: **19 tes lulus (119 assertion)**.
 - Build installer: `dist\KasBOS-Setup-1.0.0.exe` (~158,1 MB).
 - Berkas rilis: `dist\kasbos-update.json` dan `dist\KASBOS-SHA256SUMS.txt`.
-- Rilis v1.0.0 dipublikasikan di GitHub Releases.
+- Rilis v1.0.0 dipublikasikan di GitHub Releases:
+  https://github.com/Mukhamadirfan1997/KasBOS/releases/tag/v1.0.0
+  dengan aset `KasBOS-Setup-1.0.0.exe`, `kasbos-update.json`, dan
+  `KASBOS-SHA256SUMS.txt`.
 
 ## Langkah Berikutnya (Usulan)
 - Uji coba instalasi bersih di komputer pengguna.
