@@ -1,0 +1,90 @@
+{
+  "name": "kasbos",
+  "productName": "KasBOS",
+  "version": "1.0.0",
+  "description": "KasBOS — Laporan BOS K7B & K7C: Register Penutupan Kas dan Berita Acara Pemeriksaan Kas dari database ARKAS (read-only)",
+  "main": "main.cjs",
+  "author": "KasBOS",
+  "license": "UNLICENSED",
+  "private": true,
+  "kasbos": {
+    "updateRepo": "Mukhamadirfan1997/KasBOS"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "id.kasbos.desktop",
+    "productName": "KasBOS",
+    "copyright": "KasBOS",
+    "directories": {
+      "output": "../dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../backend",
+        "to": "backend",
+        "filter": [
+          "**/*",
+          "!**/.git/**",
+          "!tests/**",
+          "!node_modules/**",
+          "!.env",
+          "!.env.example",
+          "!phpunit.xml",
+          "!*.md",
+          "!storage/logs/**",
+          "!storage/framework/cache/**",
+          "!storage/framework/sessions/**",
+          "!storage/framework/views/**",
+          "!database/database.sqlite",
+          "!public/uploads/**"
+        ]
+      },
+      {
+        "from": "php-runtime",
+        "to": "php",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "../icons/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "KasBOS-Setup-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "KasBOS",
+      "uninstallDisplayName": "KasBOS ${version}",
+      "language": "1057",
+      "installerLanguages": [
+        "id_ID"
+      ],
+      "include": "installer.nsh"
+    }
+  }
+}

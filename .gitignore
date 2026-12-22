@@ -1,0 +1,24 @@
+# Dependensi & hasil build
+/dist/
+/.cache/
+/desktop/node_modules/
+/desktop/php-runtime/
+/backend/vendor/
+/backend/node_modules/
+
+# Konfigurasi & data lokal
+/backend/.env
+/backend/database/*.sqlite
+/backend/public/uploads/*
+!/backend/public/uploads/.gitkeep
+/backend/storage/logs/*
+/backend/storage/framework/cache/*
+/backend/storage/framework/sessions/*
+/backend/storage/framework/views/*
+/backend/.phpunit.result.cache
+
+# OS / editor
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/
