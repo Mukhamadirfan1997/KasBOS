@@ -60,10 +60,11 @@ pengguna. Data ARKAS tidak diubah.
   fungsi aplikasi, keamanan data ARKAS, dan lokasi data laporan.
 - Istilah baku: instalasi, pembersihan, berkas, Coba Lagi, dan seterusnya.
 
-### 8. Pengujian & Rilis
+### 8. Pengujian & Rilis v1.0.0
 - `node --check` bersih untuk `desktop/main.cjs`, `desktop/preload.cjs`,
-  dan `backend/public/js/app.js`.
-- Tes PHP: **19 tes lulus (119 assertion)**.
+  `desktop/zip.cjs`, dan `backend/public/js/app.js`.
+- Tes PHP: **19 tes lulus (119 assertion)** saat rilis v1.0.0.
+- Uji roundtrip ZIP internal dan kompatibilitas `Expand-Archive` PowerShell.
 - Build installer: `dist\KasBOS-Setup-1.0.0.exe` (~158,1 MB).
 - Berkas rilis: `dist\kasbos-update.json` dan `dist\KASBOS-SHA256SUMS.txt`.
 - Rilis v1.0.0 dipublikasikan di GitHub Releases:
@@ -71,23 +72,55 @@ pengguna. Data ARKAS tidak diubah.
   dengan aset `KasBOS-Setup-1.0.0.exe`, `kasbos-update.json`, dan
   `KASBOS-SHA256SUMS.txt`.
 
-### 9. Backup, Pemulihan, Diagnostik (v1.1.0)
+### 9. Backup, Pemulihan, Diagnostik & Perbaikan (v1.1.0)
+- K7B: kolom **Tarik Tunai** diambil dari `id_ref_bku` 3 dan 23;
+  kelompok **Pemeriksaan** berisi Jumlah Pecahan, Selisih
+  (`Kas Tunai − Jumlah Pecahan`), dan status `Belum diisi` / `Cocok` /
+  `Perlu diperiksa`.
+- Dropdown tahun K7B/K7C tidak lagi kembali ke tahun sebelumnya saat diganti;
+  ID anggaran tahun lain diabaikan dan bulan dipilih otomatis.
+- Tombol **Keluar** tetap di kanan atas dengan ukuran tombol standar.
+- Tombol **Periksa Pembaruan** ditambahkan di sidebar menu Sistem (dialog
+  pembaruan global) selain kartu di Pengaturan.
 - Kartu **Backup & Pulihkan Data** di Pengaturan: membuat ZIP berisi
   `database.sqlite` (+ sidecar), logo, storage aplikasi, dan `app.key`;
   memulihkan backup dengan pencadangan otomatis lebih dulu lalu restart.
 - Backup otomatis `pre-update` dan `pre-restore` disimpan di
   `%APPDATA%\KasBOS\backups` (maksimal 5 berkas otomatis terbaru).
+  Pembaruan dibatalkan bila pencadangan gagal.
 - Kartu **Diagnostik & Ekspor Log** di Pengaturan: ringkasan versi, sistem,
   ukuran database, dan log; ekspor ZIP log `ui.log`, `php.log`,
   `migrate.log`, log Laravel, serta ringkasan dengan sensor nilai sensitif.
 - Tautan **Backup & Diagnostik** ditambahkan di sidebar menu Sistem.
 - Zip backup/ekspor memakai modul internal `desktop/zip.cjs` tanpa dependensi
   tambahan.
-- Dropdown tahun K7B/K7C tidak lagi kembali ke tahun sebelumnya saat diganti;
-  ID anggaran tahun lain diabaikan dan bulan dipilih otomatis.
-- Tombol **Keluar** tetap di kanan atas dengan ukuran tombol standar.
+- Tes PHP penuh: **20 tes lulus (131 assertion)**, termasuk tes regresi
+  pergantian tahun K7B/K7C dan tampilan kartu backup/diagnostik.
+- Build installer: `dist\KasBOS-Setup-1.1.0.exe` (~158,2 MB),
+  SHA-256 `c2ee83652f6829e9ee6fc5d4a97d7b47a860acfdd081dc7735ce5f99f3f1170e`.
+- Rilis v1.1.0 dipublikasikan di GitHub Releases:
+  https://github.com/Mukhamadirfan1997/KasBOS/releases/tag/v1.1.0
+  dengan aset `KasBOS-Setup-1.1.0.exe`, `kasbos-update.json`, dan
+  `KASBOS-SHA256SUMS.txt`.
+- Lompat versi (mis. 1.0.0 -> 1.2.0) aman karena updater memasang installer
+  lengkap, memverifikasi SHA-256, mencadangkan data lebih dulu, dan Laravel
+  menjalankan seluruh migrasi tertunda secara berurutan saat startup.
+
+### 10. Kebersihan Repo & Data Pribadi
+- `PEDOMAN PROJEK-ARKAS/`, `CETAK K7B-K7C 2024_SDN TOYANING I.xlsm`, dan
+  `SDN TOYANING II K7B-K7C JANUARI 2024.pdf` dikeluarkan dari pelacakan git
+  dan ditambahkan ke `.gitignore` (`/*.xlsm`, `/*.xlsx`, `/*.pdf`, `/*.csv`,
+  `/*.docx`, `/PEDOMAN PROJEK-ARKAS/`).
+- Riwayat git ditulis ulang dengan `git filter-branch` untuk menghapus ketiga
+  berkas pribadi dari semua commit, lalu `refs/original`, reflog, dan objek
+  lama dibersihkan (`git gc --prune=now`).
+- Force-push `main` dan tag `v1.0.0`, `v1.1.0` ke GitHub. Pohon berkas di
+  `main` dan tag sudah diverifikasi bersih dari berkas pribadi.
+- Berkas pribadi tetap tersimpan lokal di komputer dan tidak ikut ter-commit.
 
 ## Langkah Berikutnya (Usulan)
-- Uji coba instalasi bersih di komputer pengguna.
-- Tambahkan test untuk alur updater (404, rate limit, unduhan sukses).
+- Uji coba instalasi bersih dan pembaruan dari v1.0.0 ke v1.1.0 di komputer
+  pengguna.
+- Tambahkan test otomatis untuk alur updater (404, rate limit, unduhan sukses)
+  dan alur backup/pulihkan.
 - Dokumentasikan panduan unggah rilis berkala dengan `scripts\rilis.ps1`.
