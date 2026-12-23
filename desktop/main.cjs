@@ -625,6 +625,27 @@ function broadcastUpdateProgress(payload) {
   }
 }
 
+// Bila proses sebelumnya berhenti di tahap "installing" (mis. peluncur
+// installer ikut tertutup bersama aplikasi), jangan biarkan status menggantung.
+function reconcileStaleUpdateStatus() {
+  const status = readUpdateStatus();
+  if (!status || status.stage !== 'installing') return;
+  const current = app.getVersion();
+  if (status.latestVersion && compareVersions(current, status.latestVersion) >= 0) {
+    writeUpdateStatus({
+      stage: 'done',
+      currentVersion: current,
+      message: 'Pembaruan selesai dipasang.',
+    });
+    return;
+  }
+  writeUpdateStatus({
+    stage: 'failed',
+    currentVersion: current,
+    message: 'Pembaruan sebelumnya tidak selesai dijalankan. Silakan periksa pembaruan lagi untuk mencoba memasang ulang.',
+  });
+}
+
 function compareVersions(a, b) {
   const parse = (v) => String(v || '').replace(/^v/i, '').split(/[.+-]/).map((n) => parseInt(n, 10) || 0);
   const pa = parse(a);
@@ -1011,22 +1032,33 @@ async function installUpdate() {
   });
   broadcastUpdateProgress({ stage: 'installing', latestVersion: info.latestVersion });
 
-  const child = spawn(
-    'powershell.exe',
-    [
-      '-NoProfile',
-      '-ExecutionPolicy', 'Bypass',
-      '-WindowStyle', 'Hidden',
-      '-File', scriptPath,
-      '-Installer', target,
-      '-ProcessId', String(process.pid),
-      '-AppExe', process.execPath,
-      '-StatusFile', paths.statusFile,
-      '-Version', info.latestVersion,
-    ],
-    { detached: true, stdio: 'ignore', windowsHide: true }
+  // Jalankan peluncur melalui `cmd start` agar proses anak tidak ikut
+  // dihentikan Windows saat aplikasi Electron tertutup (job object).
+  const quoted = (value) => '"' + String(value).replace(/"/g, '') + '"';
+  const psCommand = [
+    '-NoProfile',
+    '-ExecutionPolicy', 'Bypass',
+    '-WindowStyle', 'Hidden',
+    '-File', quoted(scriptPath),
+    '-Installer', quoted(target),
+    '-ProcessId', String(process.pid),
+    '-AppExe', quoted(process.execPath),
+    '-StatusFile', quoted(paths.statusFile),
+    '-Version', quoted(info.latestVersion),
+  ].join(' ');
+  const startCommand = 'start "" /min powershell.exe ' + psCommand;
+  const launch = spawnSync(
+    'cmd.exe',
+    ['/d', '/s', '/c', '"' + startCommand + '"'],
+    { windowsVerbatimArguments: true, windowsHide: true, encoding: 'utf8' }
   );
-  child.unref();
+  if (launch.error || launch.status !== 0) {
+    const message = 'Gagal menjalankan pemasang pembaruan: ' +
+      (launch.error ? launch.error.message : (launch.stderr || ('kode keluar ' + launch.status)));
+    writeUpdateStatus({ stage: 'failed', message });
+    broadcastUpdateProgress({ stage: 'failed', message });
+    throw new Error(message);
+  }
 
   setTimeout(() => {
     try {
@@ -1747,6 +1779,7 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
     registerUpdateIpc();
+    reconcileStaleUpdateStatus();
     registerMaintenanceIpc();
 
     let paths = null;

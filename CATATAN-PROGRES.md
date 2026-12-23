@@ -118,6 +118,23 @@ pengguna. Data ARKAS tidak diubah.
   `main` dan tag sudah diverifikasi bersih dari berkas pribadi.
 - Berkas pribadi tetap tersimpan lokal di komputer dan tidak ikut ter-commit.
 
+### 11. Perbaikan Pemasang Pembaruan (v1.1.1)
+- Ditemukan saat uji pembaruan 1.0.0 -> 1.1.0: skrip pemasang yang dijalankan
+  dengan `spawn({detached: true})` ikut dihentikan Windows bersama proses
+  Electron, sehingga installer tidak pernah berjalan dan status tertahan di
+  "installing".
+- Peluncur installer kini dijalankan lewat `cmd.exe start "" /min powershell.exe`
+  sehingga tetap hidup setelah aplikasi ditutup; argumen yang mengandung spasi
+  dikutip dengan benar.
+- Kegagalan meluncurkan pemasang kini menulis status `failed` dan menampilkan
+  pesan kesalahan.
+- Status `installing` yang menggantung dari sesi sebelumnya otomatis
+  direkonsiliasi saat aplikasi dibuka (`done` bila versi terpasang sudah lebih
+  baru, selain itu `failed` agar pengguna bisa mencoba lagi).
+- Catatan: pengguna v1.0.0 masih menjalankan kode peluncur lama, jadi perlu
+  memasang v1.1.1 secara manual satu kali; setelah itu pembaruan otomatis
+  berjalan normal.
+
 ## Langkah Berikutnya (Usulan)
 - Uji coba instalasi bersih dan pembaruan dari v1.0.0 ke v1.1.0 di komputer
   pengguna.
