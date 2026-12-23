@@ -1637,6 +1637,31 @@ function createWindow(baseUrl, paths) {
   let attempts = 0;
   const maxAttempts = 30;
   let retryTimer = null;
+  let recoveryTimer = null;
+
+  // Pulihkan tampilan bila proses GPU/renderer Chromium crash (mis. gejalanya
+  // jendela putih kosong setelah aplikasi baru dipasang).
+  const scheduleRecovery = (reason) => {
+    if (recoveryTimer) return;
+    recoveryTimer = setTimeout(() => {
+      recoveryTimer = null;
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        appendLog(uiLog, `[${new Date().toISOString()}] memuat ulang jendela untuk memulihkan tampilan (${reason})`);
+        try {
+          mainWindow.webContents.reload();
+        } catch {
+          // abaikan
+        }
+      }
+    }, 800);
+  };
+  const onChildProcessGone = (_event, details) => {
+    if (details && details.type === 'GPU' && details.reason !== 'clean-exit') {
+      appendLog(uiLog, `[${new Date().toISOString()}] gpu-process-gone reason=${details.reason} exit=${details.exitCode}`);
+      scheduleRecovery('gpu-process-gone');
+    }
+  };
+  app.on('child-process-gone', onChildProcessGone);
 
   const load = () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -1730,6 +1755,11 @@ function createWindow(baseUrl, paths) {
   });
 
   mainWindow.on('closed', () => {
+    app.removeListener('child-process-gone', onChildProcessGone);
+    if (recoveryTimer) {
+      clearTimeout(recoveryTimer);
+      recoveryTimer = null;
+    }
     mainWindow = null;
   });
 
@@ -1754,6 +1784,9 @@ function createWindow(baseUrl, paths) {
   });
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
     appendLog(uiLog, `[${new Date().toISOString()}] render-process-gone reason=${details.reason} exit=${details.exitCode}`);
+    if (details.reason !== 'clean-exit') {
+      scheduleRecovery('render-process-gone');
+    }
   });
 
   load();

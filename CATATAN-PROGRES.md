@@ -135,6 +135,13 @@ pengguna. Data ARKAS tidak diubah.
   memasang v1.1.1 secara manual satu kali; setelah itu pembaruan otomatis
   berjalan normal.
 
+### 12. Pemulihan Layar Putih (v1.1.2)
+- Saat pertama dibuka setelah instalasi, proses GPU Chromium dapat crash
+  (`--gpu-recent-crash-count=1`) dan meninggalkan jendela putih kosong.
+- Aplikasi kini mendengarkan `child-process-gone` (GPU) dan
+  `render-process-gone`: bila proses crash, jendela dimuat ulang otomatis
+  setelah 800 ms dan kejadian dicatat di `ui.log`.
+
 ## Langkah Berikutnya (Usulan)
 - Uji coba instalasi bersih dan pembaruan dari v1.0.0 ke v1.1.0 di komputer
   pengguna.
