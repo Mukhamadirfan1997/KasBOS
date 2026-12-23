@@ -291,16 +291,16 @@
                                 <tr class="group-row">
                                     <th rowspan="2" style="width:38px;">No</th>
                                     <th rowspan="2">Bulan &amp; Tanggal Tutup Kas</th>
-                                    <th colspan="5">Saldo &amp; Mutasi Bulan Ini</th>
+                                    <th colspan="5">Arus Kas Bulan Ini</th>
                                     <th colspan="3">Pemeriksaan</th>
                                     <th rowspan="2" style="min-width:170px;">Keterangan Bulanan</th>
                                 </tr>
                                 <tr class="sub-row">
-                                    <th class="num">Saldo Bank</th>
+                                    <th class="num">Pencairan Dana BOS<div class="th-note">dana BOS murni</div></th>
                                     <th class="num">Tarik Tunai<div class="th-note">dari bank</div></th>
-                                    <th class="num">Pencairan Dana BOS<div class="th-note">= Penerimaan</div></th>
-                                    <th class="num">Realisasi Belanja<div class="th-note">= Pengeluaran</div></th>
-                                    <th class="num">Kas Tunai<div class="th-note">saldo akhir</div></th>
+                                    <th class="num">Saldo Bank<div class="th-note">sisa di bank</div></th>
+                                    <th class="num">Realisasi Belanja<div class="th-note">belanja nyata</div></th>
+                                    <th class="num">Kas Tunai<div class="th-note">sisa tunai</div></th>
                                     <th class="num">Jumlah Pecahan<div class="th-note">dari isian K7B</div></th>
                                     <th class="num">Selisih<div class="th-note">kas tunai &minus; pecahan</div></th>
                                     <th>Status</th>
@@ -327,9 +327,9 @@
                                             Tutup kas lalu: {{ $tglLalu ? \App\Support\Format::hariTanggalIndo($tglLalu) : '-' }}
                                         </div>
                                     </td>
-                                    <td class="num">{{ \App\Support\Format::rupiah($row['saldo_akhir_bank']) }}</td>
-                                    <td class="num">{{ \App\Support\Format::rupiah($row['tarik_tunai'] ?? 0) }}</td>
                                     <td class="num">{{ \App\Support\Format::rupiah($row['penerimaan']) }}</td>
+                                    <td class="num">{{ \App\Support\Format::rupiah($row['tarik_tunai'] ?? 0) }}</td>
+                                    <td class="num">{{ \App\Support\Format::rupiah($row['saldo_akhir_bank']) }}</td>
                                     <td class="num">{{ \App\Support\Format::rupiah($row['pengeluaran']) }}</td>
                                     <td class="num">{{ \App\Support\Format::rupiah($row['saldo_akhir_tunai']) }}</td>
                                     <td class="num">
@@ -362,9 +362,9 @@
                             <tfoot>
                                 <tr>
                                     <td colspan="2">Total {{ count($register) }} bulan<br><span class="text-muted" style="font-weight:400;font-size:11px;">Saldo Bank &amp; Kas Tunai tidak dijumlahkan karena saldo berjalan tiap bulan</span></td>
-                                    <td class="num text-muted" title="Saldo berjalan, tidak dijumlahkan">—</td>
-                                    <td class="num">{{ \App\Support\Format::rupiah($total['tarik_tunai'] ?? 0) }}</td>
                                     <td class="num">{{ \App\Support\Format::rupiah($total['penerimaan'] ?? 0) }}</td>
+                                    <td class="num">{{ \App\Support\Format::rupiah($total['tarik_tunai'] ?? 0) }}</td>
+                                    <td class="num text-muted" title="Saldo berjalan, tidak dijumlahkan">—</td>
                                     <td class="num">{{ \App\Support\Format::rupiah($total['pengeluaran'] ?? 0) }}</td>
                                     <td class="num text-muted" title="Saldo berjalan, tidak dijumlahkan">—</td>
                                     <td class="num">{{ \App\Support\Format::rupiah(array_sum($pecahanPerBulan)) }}</td>
@@ -376,13 +376,16 @@
                         </table>
                     </div>
                     <div class="table-note">
-                        <strong>Keterangan kolom:</strong>
-                        <span><strong>Saldo Bank</strong> &amp; <strong>Kas Tunai</strong> = saldo akhir bulan menurut tutup buku ARKAS.</span>
-                        <span><strong>Tarik Tunai</strong> = penarikan tunai dari bank (id_ref_bku Tarik Tunai / Tarik Tunai Sisa), tidak dihitung sebagai penerimaan.</span>
-                        <span><strong>Pencairan Dana BOS</strong> = penerimaan bulan ini.</span>
-                        <span><strong>Realisasi Belanja</strong> = pengeluaran bulan ini.</span>
-                        <span><strong>Jumlah Pecahan</strong> = total uang kertas &amp; logam fisik yang diisi di formulir K7B bulan itu.</span>
-                        <span><strong>Selisih</strong> = <strong>Kas Tunai</strong> dikurangi <strong>Jumlah Pecahan</strong>. Bernilai 0 (Cocok) bila uang kertas &amp; logam sudah diisi sesuai saldo tunai; bila belum diisi, angka selisih adalah saldo tunai yang harus dirinci.</span>
+                        <strong>Keterangan singkat:</strong>
+                        <span><strong>Pencairan Dana BOS</strong> = uang BOS yang diterima sekolah bulan ini.</span>
+                        <span><strong>Tarik Tunai</strong> = uang yang diambil dari bank untuk kas tunai; bukan penerimaan.</span>
+                        <span><strong>Saldo Bank</strong> = sisa uang di bank pada akhir bulan.</span>
+                        <span><strong>Realisasi Belanja</strong> = uang yang benar-benar dibelanjakan bulan ini.</span>
+                        <span><strong>Kas Tunai</strong> = sisa uang tunai di brankas pada akhir bulan.</span>
+                        <span><strong>Jumlah Pecahan</strong> = jumlah uang kertas &amp; logam yang diisi di formulir K7B.</span>
+                        <span><strong>Selisih</strong> = Kas Tunai dikurangi Jumlah Pecahan; 0 berarti Cocok.</span>
+                        <span><strong>Status</strong> = Belum diisi, Cocok, atau Perlu diperiksa.</span>
+                        <span><strong>Pajak &amp; bunga</strong> (SSPD/bunga bank) tidak dihitung karena masuk dan disetor kembali dengan jumlah sama (netral).</span>
                     </div>
                 </div>
 

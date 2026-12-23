@@ -15,9 +15,16 @@ return [
     */
     'opening' => [1, 8, 9, 28, 29],
 
-    'income' => [2, 6, 10, 26, 30],
+    // Pencairan Dana BOS murni: hanya "Terima Dana BOS".
+    'income' => [2],
 
-    'expense' => [4, 7, 11, 14, 15, 24, 27, 31, 34, 35],
+    // Realisasi belanja nyata (tanpa setoran pajak/bunga).
+    'expense' => [4, 14, 15, 24, 34, 35],
+
+    // Pajak & bunga yang diterima lalu disetor kembali dalam jumlah sama
+    // (netral). Tidak dihitung sebagai penerimaan maupun pengeluaran agar
+    // angka K7B sesuai catatan manual: hanya Dana BOS dan belanja nyata.
+    'netral' => [6, 7, 10, 11, 26, 27, 30, 31],
 
     'internal' => [3, 5, 12, 13, 23, 25, 32, 33],
 

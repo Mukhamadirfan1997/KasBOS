@@ -93,7 +93,19 @@ class LaporanFlowTest extends TestCase
             ->assertSee('Register Penutupan Kas')
             ->assertSee('Januari')
             ->assertSee('Desember')
-            ->assertSee('Tarik Tunai')
+            ->assertSeeInOrder([
+                'Pencairan Dana BOS',
+                'Tarik Tunai',
+                'Saldo Bank',
+                'Realisasi Belanja',
+                'Kas Tunai',
+                'Jumlah Pecahan',
+                'Selisih',
+                'Status',
+            ])
+            ->assertSee('Keterangan singkat:')
+            ->assertSee('180.320.000')
+            ->assertDontSee('188.061.545')
             ->assertSee('Belum diisi')
             ->assertSee('Periksa Pembaruan')
             ->assertSee('Keluar');

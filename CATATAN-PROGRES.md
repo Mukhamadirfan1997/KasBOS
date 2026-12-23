@@ -142,6 +142,22 @@ pengguna. Data ARKAS tidak diubah.
   `render-process-gone`: bila proses crash, jendela dimuat ulang otomatis
   setelah 800 ms dan kejadian dicatat di `ui.log`.
 
+### 13. Register K7B Murni & Urutan Kolom Baru (v1.1.3)
+- Urutan kolom register K7B: No, Bulan & Tanggal Tutup Kas,
+  **Pencairan Dana BOS**, **Tarik Tunai**, **Saldo Bank**,
+  **Realisasi Belanja**, **Kas Tunai**, Jumlah Pecahan, Selisih, Status,
+  Keterangan Bulanan.
+- **Pencairan Dana BOS** kini murni `id_ref_bku = 2` (Terima Dana BOS).
+- **Realisasi Belanja** hanya pengeluaran nyata (tanpa setoran pajak/bunga).
+- Pasangan pajak & bunga (`6↔7`, `10↔11`, `26↔27`, `30↔31`) diperlakukan
+  netral karena diterima dan disetor dengan jumlah sama tiap bulan; tidak
+  dihitung di penerimaan maupun pengeluaran. Validasi saldo tetap cocok
+  (selisih 0) untuk seluruh bulan pada anggaran utama 2024–2026.
+- Keterangan kolom di bawah tabel ditulis ulang menjadi kalimat singkat
+  yang mudah dipahami, termasuk penjelasan pajak & bunga netral.
+- Tes: 20 tes lulus; `LaporanFlowTest` 10 tes / 87 assertion termasuk cek
+  urutan kolom dan angka murni 2026 (180.320.000, bukan 188.061.545).
+
 ## Langkah Berikutnya (Usulan)
 - Uji coba instalasi bersih dan pembaruan dari v1.0.0 ke v1.1.0 di komputer
   pengguna.

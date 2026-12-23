@@ -7,7 +7,7 @@ KasBOS adalah aplikasi desktop Windows untuk membantu menyusun **K7B (Register P
 - **Login ARKAS** — verifikasi email + password (MD5) ke tabel `pengguna` di `arkas.db` (`status_approval = 1`, `soft_delete = 0`). Sesi terikat pada identitas database sekolah; bila `arkas.db` diganti dengan sekolah lain, sesi otomatis berakhir.
 - **K7B — Register Penutupan Kas**
   - Pilih tahun, sumber dana (memilih revisi anggaran paling lengkap), dan rentang bulan (triwulan / semester / setahun).
-  - Saldo awal & akhir bank/tunai diambil dari `aktivasi_bku`; penerimaan & pengeluaran dihitung dari transaksi `kas_umum` per `id_ref_bku`.
+  - Saldo awal & akhir bank/tunai diambil dari `aktivasi_bku`; penerimaan (Pencairan Dana BOS murni dari `Terima Dana BOS`) & pengeluaran (realisasi belanja nyata) dihitung dari transaksi `kas_umum` per `id_ref_bku`; pajak & bunga yang netral tidak dihitung. Urutan kolom register: Pencairan Dana BOS, Tarik Tunai, Saldo Bank, Realisasi Belanja, Kas Tunai, Jumlah Pecahan, Selisih, Status.
   - Validasi otomatis: selisih perubahan saldo ditandai **Cocok / Periksa**.
   - Catatan per bulan tersimpan lokal, cetak PDF A4 landscape dengan kop dan blok tanda tangan.
 - **K7C — Berita Acara Pemeriksaan Kas**
