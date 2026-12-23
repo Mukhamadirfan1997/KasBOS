@@ -292,16 +292,17 @@
                                     <th rowspan="2" style="width:38px;">No</th>
                                     <th rowspan="2">Bulan &amp; Tanggal Tutup Kas</th>
                                     <th colspan="5">Saldo &amp; Mutasi Bulan Ini</th>
-                                    <th colspan="2">Pemeriksaan</th>
+                                    <th colspan="3">Pemeriksaan</th>
                                     <th rowspan="2" style="min-width:170px;">Keterangan Bulanan</th>
                                 </tr>
                                 <tr class="sub-row">
                                     <th class="num">Saldo Bank</th>
+                                    <th class="num">Tarik Tunai<div class="th-note">dari bank</div></th>
                                     <th class="num">Pencairan Dana BOS<div class="th-note">= Penerimaan</div></th>
                                     <th class="num">Realisasi Belanja<div class="th-note">= Pengeluaran</div></th>
                                     <th class="num">Kas Tunai<div class="th-note">saldo akhir</div></th>
                                     <th class="num">Jumlah Pecahan<div class="th-note">dari isian K7B</div></th>
-                                    <th class="num">Selisih</th>
+                                    <th class="num">Selisih<div class="th-note">kas tunai &minus; pecahan</div></th>
                                     <th>Status</th>
                                 </tr>
                             </thead>
@@ -327,6 +328,7 @@
                                         </div>
                                     </td>
                                     <td class="num">{{ \App\Support\Format::rupiah($row['saldo_akhir_bank']) }}</td>
+                                    <td class="num">{{ \App\Support\Format::rupiah($row['tarik_tunai'] ?? 0) }}</td>
                                     <td class="num">{{ \App\Support\Format::rupiah($row['penerimaan']) }}</td>
                                     <td class="num">{{ \App\Support\Format::rupiah($row['pengeluaran']) }}</td>
                                     <td class="num">{{ \App\Support\Format::rupiah($row['saldo_akhir_tunai']) }}</td>
@@ -337,14 +339,17 @@
                                             <span class="text-muted" title="Belum ada rincian uang fisik yang disimpan untuk bulan ini di formulir K7B">—</span>
                                         @endif
                                     </td>
-                                    <td class="num {{ abs((float) $row['selisih']) < 0.5 ? 'text-success' : 'text-danger' }}">
-                                        {{ \App\Support\Format::rupiah($row['selisih']) }}
+                                    <td class="num {{ abs((float) $row['selisih_pemeriksaan']) < 0.5 ? 'text-success' : 'text-danger' }}"
+                                        title="{{ $row['status_pemeriksaan'] === 'belum' ? 'Isi jumlah uang kertas & logam di formulir K7B bulan ini agar selisih menjadi 0' : 'Kas tunai menurut buku dikurangi jumlah pecahan yang diisi di K7B' }}">
+                                        {{ \App\Support\Format::rupiah($row['selisih_pemeriksaan']) }}
                                     </td>
                                     <td class="nowrap">
-                                        @if ($row['valid'])
-                                            <span class="badge badge-success" title="Perubahan saldo cocok dengan mutasi BKU">Cocok</span>
+                                        @if ($row['status_pemeriksaan'] === 'cocok')
+                                            <span class="badge badge-success" title="Jumlah uang kertas & logam sama dengan kas tunai">Cocok</span>
+                                        @elseif ($row['status_pemeriksaan'] === 'selisih')
+                                            <span class="badge badge-danger" title="Selisih {{ \App\Support\Format::rupiah($row['selisih_pemeriksaan']) }} — periksa kembali jumlah uang kertas & logam">Perlu diperiksa</span>
                                         @else
-                                            <span class="badge badge-warning" title="Selisih hitung: {{ \App\Support\Format::rupiah($row['selisih']) }} — periksa transaksi BKU bulan ini">Perlu diperiksa</span>
+                                            <span class="badge badge-warning" title="Rincian uang kertas & logam belum diisi di formulir K7B">Belum diisi</span>
                                         @endif
                                     </td>
                                     <td>
@@ -358,11 +363,12 @@
                                 <tr>
                                     <td colspan="2">Total {{ count($register) }} bulan<br><span class="text-muted" style="font-weight:400;font-size:11px;">Saldo Bank &amp; Kas Tunai tidak dijumlahkan karena saldo berjalan tiap bulan</span></td>
                                     <td class="num text-muted" title="Saldo berjalan, tidak dijumlahkan">—</td>
+                                    <td class="num">{{ \App\Support\Format::rupiah($total['tarik_tunai'] ?? 0) }}</td>
                                     <td class="num">{{ \App\Support\Format::rupiah($total['penerimaan'] ?? 0) }}</td>
                                     <td class="num">{{ \App\Support\Format::rupiah($total['pengeluaran'] ?? 0) }}</td>
                                     <td class="num text-muted" title="Saldo berjalan, tidak dijumlahkan">—</td>
                                     <td class="num">{{ \App\Support\Format::rupiah(array_sum($pecahanPerBulan)) }}</td>
-                                    <td class="num">{{ \App\Support\Format::rupiah(array_sum(array_column($register, 'selisih'))) }}</td>
+                                    <td class="num">{{ \App\Support\Format::rupiah(array_sum(array_column($register, 'selisih_pemeriksaan'))) }}</td>
                                     <td></td>
                                     <td></td>
                                 </tr>
@@ -372,10 +378,11 @@
                     <div class="table-note">
                         <strong>Keterangan kolom:</strong>
                         <span><strong>Saldo Bank</strong> &amp; <strong>Kas Tunai</strong> = saldo akhir bulan menurut tutup buku ARKAS.</span>
+                        <span><strong>Tarik Tunai</strong> = penarikan tunai dari bank (id_ref_bku Tarik Tunai / Tarik Tunai Sisa), tidak dihitung sebagai penerimaan.</span>
                         <span><strong>Pencairan Dana BOS</strong> = penerimaan bulan ini.</span>
                         <span><strong>Realisasi Belanja</strong> = pengeluaran bulan ini.</span>
-                        <span><strong>Jumlah Pecahan</strong> = total uang fisik yang diisi di formulir K7B bulan itu.</span>
-                        <span><strong>Selisih</strong> = 0 bila hitungan cocok dengan perubahan saldo ARKAS.</span>
+                        <span><strong>Jumlah Pecahan</strong> = total uang kertas &amp; logam fisik yang diisi di formulir K7B bulan itu.</span>
+                        <span><strong>Selisih</strong> = <strong>Kas Tunai</strong> dikurangi <strong>Jumlah Pecahan</strong>. Bernilai 0 (Cocok) bila uang kertas &amp; logam sudah diisi sesuai saldo tunai; bila belum diisi, angka selisih adalah saldo tunai yang harus dirinci.</span>
                     </div>
                 </div>
 

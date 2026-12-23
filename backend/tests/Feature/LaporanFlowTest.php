@@ -93,7 +93,30 @@ class LaporanFlowTest extends TestCase
             ->assertSee('Register Penutupan Kas')
             ->assertSee('Januari')
             ->assertSee('Desember')
-            ->assertSee('Cocok');
+            ->assertSee('Tarik Tunai')
+            ->assertSee('Belum diisi')
+            ->assertSee('Periksa Pembaruan')
+            ->assertSee('Keluar');
+    }
+
+    public function test_pilih_tahun_tidak_kembali_ke_tahun_sebelumnya(): void
+    {
+        if (! $this->arkasAvailable()) {
+            $this->markTestSkipped('ARKAS tidak terpasang.');
+        }
+
+        $this->loginFake();
+
+        // ID anggaran milik tahun lain tidak boleh menimpa tahun yang baru dipilih.
+        $this->get('/k7b?tahun=2024&id_anggaran=xWItNR0KYUW9XCtaroWY1w&bulan_dari=1&bulan_sampai=12')
+            ->assertOk()
+            ->assertSee('Tahun 2024')
+            ->assertDontSee('Tahun 2026');
+
+        $this->get('/k7c?tahun=2024&id_anggaran=xWItNR0KYUW9XCtaroWY1w&bulan=12')
+            ->assertOk()
+            ->assertSee('Desember 2024')
+            ->assertDontSee('Tahun 2026');
     }
 
     public function test_k7b_pdf_dan_catatan(): void
@@ -206,6 +229,9 @@ class LaporanFlowTest extends TestCase
         $this->get('/pengaturan')
             ->assertOk()
             ->assertSee('Area Pengembang')
+            ->assertSee('Backup &amp; Pulihkan Data', false)
+            ->assertSee('Diagnostik &amp; Ekspor Log', false)
+            ->assertSee('Ekspor Log &amp; Diagnostik', false)
             ->assertDontSee('Diagnosa Koneksi ARKAS')
             ->assertDontSee((string) config('arkas.path'));
 

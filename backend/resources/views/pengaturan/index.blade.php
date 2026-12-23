@@ -367,25 +367,83 @@
         </div>
     </div>
 
+    <div class="grid grid-2" style="align-items:start;">
+        <div class="card" id="backup-data">
+            <h2 class="card-title">Backup &amp; Pulihkan Data</h2>
+            <p class="card-sub">
+                Simpan data lokal KasBOS (laporan K7C, isian K7B, pengaturan, SK, logo, dan kunci enkripsi)
+                ke satu berkas ZIP, atau pulihkan dari backup sebelumnya. Data ARKAS tidak ikut dicadangkan
+                karena tidak pernah diubah oleh KasBOS.
+            </p>
+            <div class="backup-widget" data-backup-widget>
+                <div class="alert alert-info" data-desktop-only style="display:none;margin-bottom:0;">
+                    Fitur backup dan pemulihan hanya tersedia saat KasBOS dijalankan sebagai aplikasi desktop.
+                </div>
+                <div data-maintenance-panel style="display:none;">
+                    <div class="summary-box" style="margin-bottom:12px;">
+                        <div class="summary-line"><span>Database lokal</span><strong data-backup-db-info>-</strong></div>
+                        <div class="summary-line"><span>Backup terakhir</span><strong data-backup-last>-</strong></div>
+                        <div class="summary-line"><span>Status</span><strong data-backup-status>Belum ada tindakan</strong></div>
+                    </div>
+                    <div class="form-hint" style="margin-bottom:10px;">
+                        Sebelum pembaruan atau pemulihan, aplikasi otomatis mencadangkan data terlebih dahulu
+                        (5 backup otomatis terakhir disimpan di folder data aplikasi).
+                    </div>
+                    <div class="form-actions" style="margin-top:0;">
+                        <button type="button" class="btn" data-backup-create>Buat Backup</button>
+                        <button type="button" class="btn btn-ghost" data-backup-restore>Pulihkan Backup</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" id="diagnostik-log">
+            <h2 class="card-title">Diagnostik &amp; Ekspor Log</h2>
+            <p class="card-sub">
+                Lihat ringkasan kondisi aplikasi dan simpan log terbaru ke satu berkas ZIP untuk keperluan
+                pemeriksaan bila terjadi kendala. Nilai sensitif seperti passphrase dan token disensor otomatis.
+            </p>
+            <div class="diagnostics-widget" data-diagnostics-widget>
+                <div class="alert alert-info" data-desktop-only style="display:none;margin-bottom:0;">
+                    Ekspor log hanya tersedia saat KasBOS dijalankan sebagai aplikasi desktop.
+                </div>
+                <div data-maintenance-panel style="display:none;">
+                    <div class="summary-box" style="margin-bottom:12px;">
+                        <div class="summary-line"><span>Versi aplikasi</span><strong data-diag-version>-</strong></div>
+                        <div class="summary-line"><span>Sistem</span><strong data-diag-system>-</strong></div>
+                        <div class="summary-line"><span>Database lokal</span><strong data-diag-db>-</strong></div>
+                        <div class="summary-line"><span>Log tersedia</span><strong data-diag-logs>-</strong></div>
+                        <div class="summary-line"><span>Status</span><strong data-diag-status>Belum ada tindakan</strong></div>
+                    </div>
+                    <div class="form-actions" style="margin-top:0;">
+                        <button type="button" class="btn" data-diag-export>Ekspor Log &amp; Diagnostik</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="card" id="pembaruan-aplikasi">
         <h2 class="card-title">Pembaruan Aplikasi</h2>
         <p class="card-sub">
             Periksa ketersediaan versi terbaru KasBOS. Bila tersedia, pembaruan akan diunduh, diverifikasi keamanannya,
             lalu dipasang di komputer ini.
         </p>
-        <div id="update-belum-tersedia" class="alert alert-info" style="display:none;margin-bottom:0;">
-            Pembaruan otomatis hanya tersedia saat KasBOS dijalankan sebagai aplikasi desktop.
-        </div>
-        <div id="update-panel" style="display:none;">
-            <div class="summary-box" style="margin-bottom:12px;">
-                <div class="summary-line"><span>Versi terpasang</span><strong id="update-versi-lokal">-</strong></div>
-                <div class="summary-line"><span>Versi terbaru</span><strong id="update-versi-remote">-</strong></div>
-                <div class="summary-line"><span>Status</span><strong id="update-status-teks">Belum diperiksa</strong></div>
+        <div class="update-widget" data-update-widget>
+            <div class="alert alert-info" data-update-unsupported style="display:none;margin-bottom:0;">
+                Pembaruan otomatis hanya tersedia saat KasBOS dijalankan sebagai aplikasi desktop.
             </div>
-            <div id="update-catatan" class="form-hint" style="margin-bottom:10px;white-space:pre-line;"></div>
-            <div class="form-actions" style="margin-top:0;">
-                <button type="button" class="btn" id="btn-cek-update">Periksa Pembaruan</button>
-                <button type="button" class="btn btn-success" id="btn-pasang-update" style="display:none;">Unduh &amp; Pasang Pembaruan</button>
+            <div data-update-panel style="display:none;">
+                <div class="summary-box" style="margin-bottom:12px;">
+                    <div class="summary-line"><span>Versi terpasang</span><strong data-update-local>-</strong></div>
+                    <div class="summary-line"><span>Versi terbaru</span><strong data-update-remote>-</strong></div>
+                    <div class="summary-line"><span>Status</span><strong data-update-status>Belum diperiksa</strong></div>
+                </div>
+                <div class="form-hint" data-update-notes style="margin-bottom:10px;white-space:pre-line;"></div>
+                <div class="form-actions" style="margin-top:0;">
+                    <button type="button" class="btn" data-update-check>Periksa Pembaruan</button>
+                    <button type="button" class="btn btn-success" data-update-install style="display:none;">Unduh &amp; Pasang Pembaruan</button>
+                </div>
             </div>
         </div>
     </div>

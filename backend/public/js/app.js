@@ -52,7 +52,15 @@
     document.querySelectorAll('[data-auto-submit]').forEach(function (el) {
         el.addEventListener('change', function () {
             var form = el.closest('form');
-            if (form) form.submit();
+            if (!form) return;
+            // Saat tahun diganti, kosongkan sumber dana & bulan agar tidak membawa ID tahun sebelumnya.
+            if (el.name === 'tahun') {
+                var sumber = form.querySelector('select[name="id_anggaran"]');
+                if (sumber) sumber.value = '';
+                var bulan = form.querySelector('select[name="bulan"]');
+                if (bulan) bulan.value = '';
+            }
+            form.submit();
         });
     });
 
@@ -207,135 +215,372 @@
     // ------------------------------------------------------------------
     // Pembaruan aplikasi (Electron IPC, hanya di aplikasi desktop)
     // ------------------------------------------------------------------
-    var updatePanel = document.getElementById('update-panel');
-    var updateUnsupported = document.getElementById('update-belum-tersedia');
-    if (updatePanel && updateUnsupported) {
-        var api = window.kasbos || window.lapbos || {};
-        if (typeof api.checkUpdate !== 'function') {
-            updateUnsupported.style.display = '';
-        } else {
-            updatePanel.style.display = '';
-            var elLokal = document.getElementById('update-versi-lokal');
-            var elRemote = document.getElementById('update-versi-remote');
-            var elStatus = document.getElementById('update-status-teks');
-            var elCatatan = document.getElementById('update-catatan');
-            var btnCek = document.getElementById('btn-cek-update');
-            var btnPasang = document.getElementById('btn-pasang-update');
-            var latestInfo = null;
+    var updateWidgets = Array.prototype.slice.call(document.querySelectorAll('[data-update-widget]'));
+    var updateApi = window.kasbos || window.lapbos || {};
+    var updateSupported = typeof updateApi.checkUpdate === 'function';
+    var updateBusy = false;
+    var latestInfo = null;
 
-            var setUpdateStatus = function (text) {
-                if (elStatus) elStatus.textContent = text;
-            };
-            var setUpdateButtons = function (disabled) {
-                if (btnCek) btnCek.disabled = disabled;
-                if (btnPasang) btnPasang.disabled = disabled;
-            };
-            var stageLabels = {
-                checking: 'Memeriksa pembaruan...',
-                available: 'Pembaruan tersedia',
-                'up-to-date': 'Aplikasi sudah versi terbaru',
-                downloading: 'Mengunduh installer...',
-                verifying: 'Memeriksa keamanan berkas...',
-                installing: 'Memasang pembaruan...',
-                done: 'Selesai dipasang',
-                failed: 'Pembaruan belum berhasil'
-            };
+    var eachUpdateWidget = function (fn) {
+        updateWidgets.forEach(function (widget) { fn(widget); });
+    };
+    var setUpdateStatus = function (text) {
+        eachUpdateWidget(function (widget) {
+            var el = widget.querySelector('[data-update-status]');
+            if (el) el.textContent = text;
+        });
+    };
+    var setUpdateButtons = function (disabled) {
+        eachUpdateWidget(function (widget) {
+            var btnCek = widget.querySelector('[data-update-check]');
+            var btnPasang = widget.querySelector('[data-update-install]');
+            if (btnCek) btnCek.disabled = disabled;
+            if (btnPasang) btnPasang.disabled = disabled;
+        });
+    };
+    var stageLabels = {
+        checking: 'Memeriksa pembaruan...',
+        available: 'Pembaruan tersedia',
+        'up-to-date': 'Aplikasi sudah versi terbaru',
+        downloading: 'Mengunduh installer...',
+        verifying: 'Memeriksa keamanan berkas...',
+        'backing-up': 'Mencadangkan data sebelum pembaruan...',
+        installing: 'Memasang pembaruan...',
+        done: 'Selesai dipasang',
+        failed: 'Pembaruan belum berhasil'
+    };
 
-            if (typeof api.onUpdateProgress === 'function') {
-                api.onUpdateProgress(function (p) {
-                    if (!p) return;
-                    var label = stageLabels[p.stage] || p.stage || '';
-                    if (p.stage === 'downloading' && typeof p.percent === 'number') {
-                        label = 'Mengunduh installer... ' + p.percent + '%';
-                    }
-                    if (p.latestVersion) {
-                        if (elRemote) elRemote.textContent = p.latestVersion;
-                    }
-                    if (label) setUpdateStatus(label);
-                });
+    var renderUpdateInfo = function (info) {
+        latestInfo = info;
+        var dapatDipasang = !!(info.available && info.asset && info.asset.sha256);
+        eachUpdateWidget(function (widget) {
+            var elLokal = widget.querySelector('[data-update-local]');
+            var elRemote = widget.querySelector('[data-update-remote]');
+            var elCatatan = widget.querySelector('[data-update-notes]');
+            var btnPasang = widget.querySelector('[data-update-install]');
+            if (elLokal) elLokal.textContent = info.currentVersion || '-';
+            if (elRemote) elRemote.textContent = info.latestVersion || '-';
+            if (elCatatan) {
+                elCatatan.textContent = info.notes || (info.available ? 'Pembaruan siap diunduh dan dipasang.' : '');
             }
+            if (btnPasang) {
+                btnPasang.style.display = dapatDipasang ? '' : 'none';
+                btnPasang.textContent = dapatDipasang ? 'Unduh & Pasang versi ' + (info.latestVersion || '') : 'Unduh & Pasang Pembaruan';
+            }
+        });
+        if (info.available && !dapatDipasang) {
+            setUpdateStatus('Pembaruan tersedia, tetapi berkasnya belum siap dipasang.');
+        } else {
+            setUpdateStatus(info.available ? 'Pembaruan tersedia' : 'Aplikasi sudah versi terbaru');
+        }
+    };
 
-            var renderUpdateInfo = function (info) {
-                latestInfo = info;
-                if (elLokal) elLokal.textContent = info.currentVersion || '-';
-                if (elRemote) elRemote.textContent = info.latestVersion || '-';
-                if (elCatatan) {
-                    elCatatan.textContent = info.notes || (info.available ? 'Pembaruan siap diunduh dan dipasang.' : '');
-                }
-                var dapatDipasang = !!(info.available && info.asset && info.asset.sha256);
-                if (btnPasang) {
-                    btnPasang.style.display = dapatDipasang ? '' : 'none';
-                    btnPasang.textContent = dapatDipasang ? 'Unduh & Pasang versi ' + (info.latestVersion || '') : 'Unduh & Pasang Pembaruan';
-                }
-                if (info.available && !dapatDipasang) {
-                    setUpdateStatus('Pembaruan tersedia, tetapi berkasnya belum siap dipasang.');
-                } else {
-                    setUpdateStatus(info.available ? 'Pembaruan tersedia' : 'Aplikasi sudah versi terbaru');
-                }
-            };
+    var checkForUpdate = function () {
+        if (!updateSupported) {
+            setUpdateStatus('Pembaruan otomatis hanya tersedia saat KasBOS dijalankan sebagai aplikasi desktop.');
+            return;
+        }
+        if (updateBusy) return;
+        updateBusy = true;
+        setUpdateButtons(true);
+        setUpdateStatus('Memeriksa pembaruan...');
+        updateApi.checkUpdate().then(function (res) {
+            updateBusy = false;
+            if (!res || !res.ok) {
+                setUpdateStatus((res && res.error) || 'Pembaruan belum dapat diperiksa. Silakan coba lagi.');
+                setUpdateButtons(false);
+                return;
+            }
+            renderUpdateInfo(res.data || {});
+            setUpdateButtons(false);
+        }).catch(function (err) {
+            updateBusy = false;
+            setUpdateStatus((err && err.message) || 'Pembaruan belum dapat diperiksa. Silakan coba lagi.');
+            setUpdateButtons(false);
+        });
+    };
 
-            if (typeof api.getUpdateStatus === 'function') {
-                api.getUpdateStatus().then(function (res) {
-                    if (!res || !res.ok) return;
-                    var data = res.data || {};
+    var installUpdate = function () {
+        if (!latestInfo || !latestInfo.available) return;
+        var pesan = 'Aplikasi akan ditutup sementara untuk memasang versi ' + (latestInfo.latestVersion || 'baru') +
+            '.\n\nSemua data lokal (laporan, pengaturan, logo) tetap dipertahankan.\nLanjutkan?';
+        if (!window.confirm(pesan)) return;
+        setUpdateButtons(true);
+        setUpdateStatus('Mengunduh installer...');
+        updateApi.installUpdate().then(function (res) {
+            if (!res || !res.ok) {
+                setUpdateStatus((res && res.error) || 'Pembaruan belum dapat dipasang. Silakan coba lagi.');
+                setUpdateButtons(false);
+                return;
+            }
+            setUpdateStatus('Memasang pembaruan...');
+        }).catch(function (err) {
+            setUpdateStatus((err && err.message) || 'Pembaruan belum dapat dipasang. Silakan coba lagi.');
+            setUpdateButtons(false);
+        });
+    };
+
+    if (updateWidgets.length) {
+        updateWidgets.forEach(function (widget) {
+            var panel = widget.querySelector('[data-update-panel]');
+            var unsupported = widget.querySelector('[data-update-unsupported]');
+            if (!panel || !unsupported) return;
+            if (!updateSupported) {
+                unsupported.style.display = '';
+                panel.style.display = 'none';
+                return;
+            }
+            unsupported.style.display = 'none';
+            panel.style.display = '';
+            var btnCek = widget.querySelector('[data-update-check]');
+            var btnPasang = widget.querySelector('[data-update-install]');
+            if (btnCek) btnCek.addEventListener('click', checkForUpdate);
+            if (btnPasang) btnPasang.addEventListener('click', installUpdate);
+        });
+
+        if (updateSupported && typeof updateApi.onUpdateProgress === 'function') {
+            updateApi.onUpdateProgress(function (p) {
+                if (!p) return;
+                var label = stageLabels[p.stage] || p.stage || '';
+                if (p.stage === 'downloading' && typeof p.percent === 'number') {
+                    label = 'Mengunduh installer... ' + p.percent + '%';
+                }
+                if (p.latestVersion) {
+                    eachUpdateWidget(function (widget) {
+                        var elRemote = widget.querySelector('[data-update-remote]');
+                        if (elRemote) elRemote.textContent = p.latestVersion;
+                    });
+                }
+                if (label) setUpdateStatus(label);
+            });
+        }
+
+        if (updateSupported && typeof updateApi.getUpdateStatus === 'function') {
+            updateApi.getUpdateStatus().then(function (res) {
+                if (!res || !res.ok) return;
+                var data = res.data || {};
+                var st = data.status;
+                eachUpdateWidget(function (widget) {
+                    var elLokal = widget.querySelector('[data-update-local]');
+                    var elRemote = widget.querySelector('[data-update-remote]');
                     if (elLokal) elLokal.textContent = data.currentVersion || '-';
                     if (elRemote && data.currentVersion) elRemote.textContent = data.currentVersion;
-                    var st = data.status;
                     if (st && st.latestVersion && elRemote) elRemote.textContent = st.latestVersion;
-                    if (st && st.stage) {
-                        if (st.stage === 'done') {
-                            setUpdateStatus('Pembaruan versi ' + (st.version || '') + ' berhasil dipasang.');
-                        } else if (st.stage === 'failed') {
-                            setUpdateStatus(st.message || 'Pembaruan belum berhasil. Silakan coba lagi.');
-                        } else if (st.stage === 'up-to-date') {
-                            setUpdateStatus('Aplikasi sudah versi terbaru');
-                        } else {
-                            setUpdateStatus(stageLabels[st.stage] || st.stage);
-                        }
+                });
+                if (st && st.stage) {
+                    if (st.stage === 'done') {
+                        setUpdateStatus('Pembaruan versi ' + (st.version || '') + ' berhasil dipasang.');
+                    } else if (st.stage === 'failed') {
+                        setUpdateStatus(st.message || 'Pembaruan belum berhasil. Silakan coba lagi.');
+                    } else if (st.stage === 'up-to-date') {
+                        setUpdateStatus('Aplikasi sudah versi terbaru');
+                    } else {
+                        setUpdateStatus(stageLabels[st.stage] || st.stage);
                     }
-                }).catch(function () { /* abaikan */ });
-            }
+                }
+            }).catch(function () { /* abaikan */ });
+        }
+    }
 
-            if (btnCek) {
-                btnCek.addEventListener('click', function () {
-                    setUpdateButtons(true);
-                    setUpdateStatus('Memeriksa pembaruan...');
-                    api.checkUpdate().then(function (res) {
-                        if (!res || !res.ok) {
-                            setUpdateStatus((res && res.error) || 'Pembaruan belum dapat diperiksa. Silakan coba lagi.');
-                            setUpdateButtons(false);
-                            return;
-                        }
-                        renderUpdateInfo(res.data || {});
-                        setUpdateButtons(false);
-                    }).catch(function (err) {
-                        setUpdateStatus((err && err.message) || 'Pembaruan belum dapat diperiksa. Silakan coba lagi.');
-                        setUpdateButtons(false);
-                    });
-                });
-            }
+    // Dialog pembaruan global (tombol di sidebar)
+    var updateModal = document.getElementById('update-modal');
+    var closeUpdateModal = function () {
+        if (!updateModal) return;
+        updateModal.hidden = true;
+        document.body.classList.remove('modal-open');
+    };
+    var openUpdateModal = function () {
+        if (!updateModal) return;
+        updateModal.hidden = false;
+        document.body.classList.add('modal-open');
+        checkForUpdate();
+    };
+    document.querySelectorAll('[data-open-update]').forEach(function (btn) {
+        btn.addEventListener('click', openUpdateModal);
+    });
+    if (updateModal) {
+        updateModal.querySelectorAll('[data-close-update]').forEach(function (btn) {
+            btn.addEventListener('click', closeUpdateModal);
+        });
+        updateModal.addEventListener('click', function (e) {
+            if (e.target === updateModal) closeUpdateModal();
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !updateModal.hidden) closeUpdateModal();
+        });
+    }
 
-            if (btnPasang) {
-                btnPasang.addEventListener('click', function () {
-                    if (!latestInfo || !latestInfo.available) return;
-                    var pesan = 'Aplikasi akan ditutup sementara untuk memasang versi ' + (latestInfo.latestVersion || 'baru') +
-                        '.\n\nSemua data lokal (laporan, pengaturan, logo) tetap dipertahankan.\nLanjutkan?';
-                    if (!window.confirm(pesan)) return;
-                    setUpdateButtons(true);
-                    setUpdateStatus('Mengunduh installer...');
-                    api.installUpdate().then(function (res) {
-                        if (!res || !res.ok) {
-                            setUpdateStatus((res && res.error) || 'Pembaruan belum dapat dipasang. Silakan coba lagi.');
-                            setUpdateButtons(false);
-                            return;
-                        }
-                        setUpdateStatus('Memasang pembaruan...');
-                    }).catch(function (err) {
-                        setUpdateStatus((err && err.message) || 'Pembaruan belum dapat dipasang. Silakan coba lagi.');
-                        setUpdateButtons(false);
-                    });
+    // ------------------------------------------------------------------
+    // Backup, pemulihan, diagnostik & ekspor log (Electron IPC)
+    // ------------------------------------------------------------------
+    var maintenanceApi = updateApi;
+    var formatBytes = function (bytes) {
+        var n = Number(bytes) || 0;
+        if (n < 1024) return n + ' B';
+        if (n < 1024 * 1024) return (n / 1024).toFixed(1).replace('.', ',') + ' KB';
+        return (n / (1024 * 1024)).toFixed(1).replace('.', ',') + ' MB';
+    };
+    var formatWaktu = function (iso) {
+        if (!iso) return '-';
+        try {
+            return new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+        } catch (e) {
+            return iso;
+        }
+    };
+    var setUpMaintenance = function (widget, supported) {
+        if (!widget) return false;
+        var unsupported = widget.querySelector('[data-desktop-only]');
+        var panel = widget.querySelector('[data-maintenance-panel]');
+        if (!panel) return false;
+        if (!supported) {
+            if (unsupported) unsupported.style.display = '';
+            panel.style.display = 'none';
+            return false;
+        }
+        if (unsupported) unsupported.style.display = 'none';
+        panel.style.display = '';
+        return true;
+    };
+
+    // Backup & Pulihkan
+    var backupWidget = document.querySelector('[data-backup-widget]');
+    var backupSupported = typeof maintenanceApi.createBackup === 'function' && typeof maintenanceApi.restoreBackup === 'function';
+    if (setUpMaintenance(backupWidget, backupSupported)) {
+        var backupStatusEl = backupWidget.querySelector('[data-backup-status]');
+        var backupDbEl = backupWidget.querySelector('[data-backup-db-info]');
+        var backupLastEl = backupWidget.querySelector('[data-backup-last]');
+        var btnBackupCreate = backupWidget.querySelector('[data-backup-create]');
+        var btnBackupRestore = backupWidget.querySelector('[data-backup-restore]');
+        var setBackupStatus = function (text) {
+            if (backupStatusEl) backupStatusEl.textContent = text;
+        };
+        var setBackupBusy = function (busy) {
+            if (btnBackupCreate) btnBackupCreate.disabled = busy;
+            if (btnBackupRestore) btnBackupRestore.disabled = busy;
+        };
+        var refreshBackupInfo = function () {
+            if (typeof maintenanceApi.getBackupInfo !== 'function') return;
+            maintenanceApi.getBackupInfo().then(function (res) {
+                if (!res || !res.ok) return;
+                var data = res.data || {};
+                if (backupDbEl) {
+                    backupDbEl.textContent = data.dbExists ? formatBytes(data.dbSize) : 'tidak ditemukan';
+                }
+                if (backupLastEl) {
+                    backupLastEl.textContent = data.lastBackup
+                        ? data.lastBackup.name + ' · ' + formatWaktu(data.lastBackup.modifiedAt)
+                        : 'belum ada';
+                }
+            }).catch(function () { /* abaikan */ });
+        };
+
+        if (btnBackupCreate) {
+            btnBackupCreate.addEventListener('click', function () {
+                setBackupBusy(true);
+                setBackupStatus('Menyiapkan backup...');
+                maintenanceApi.createBackup().then(function (res) {
+                    setBackupBusy(false);
+                    if (!res || !res.ok) {
+                        setBackupStatus((res && res.error) || 'Backup belum berhasil dibuat.');
+                        return;
+                    }
+                    var data = res.data || {};
+                    if (data.canceled) {
+                        setBackupStatus('Pembuatan backup dibatalkan.');
+                        return;
+                    }
+                    var nama = String(data.path || '').split(/[\\/]/).pop();
+                    setBackupStatus('Backup tersimpan: ' + nama + ' (' + formatBytes(data.size) + ')');
+                    refreshBackupInfo();
+                }).catch(function (err) {
+                    setBackupBusy(false);
+                    setBackupStatus((err && err.message) || 'Backup belum berhasil dibuat.');
                 });
-            }
+            });
+        }
+
+        if (btnBackupRestore) {
+            btnBackupRestore.addEventListener('click', function () {
+                setBackupBusy(true);
+                setBackupStatus('Memeriksa berkas backup...');
+                maintenanceApi.restoreBackup().then(function (res) {
+                    if (!res || !res.ok) {
+                        setBackupBusy(false);
+                        setBackupStatus((res && res.error) || 'Backup belum berhasil dipulihkan.');
+                        return;
+                    }
+                    var data = res.data || {};
+                    if (data.canceled) {
+                        setBackupBusy(false);
+                        setBackupStatus('Pemulihan dibatalkan.');
+                        return;
+                    }
+                    setBackupStatus('Backup berhasil dipulihkan. Aplikasi akan dimulai ulang...');
+                }).catch(function (err) {
+                    setBackupBusy(false);
+                    setBackupStatus((err && err.message) || 'Backup belum berhasil dipulihkan.');
+                });
+            });
+        }
+
+        refreshBackupInfo();
+    }
+
+    // Diagnostik & Ekspor Log
+    var diagWidget = document.querySelector('[data-diagnostics-widget]');
+    var diagSupported = typeof maintenanceApi.getDiagnostics === 'function' && typeof maintenanceApi.exportLogs === 'function';
+    if (setUpMaintenance(diagWidget, diagSupported)) {
+        var diagVersionEl = diagWidget.querySelector('[data-diag-version]');
+        var diagSystemEl = diagWidget.querySelector('[data-diag-system]');
+        var diagDbEl = diagWidget.querySelector('[data-diag-db]');
+        var diagLogsEl = diagWidget.querySelector('[data-diag-logs]');
+        var diagStatusEl = diagWidget.querySelector('[data-diag-status]');
+        var btnDiagExport = diagWidget.querySelector('[data-diag-export]');
+        var setDiagStatus = function (text) {
+            if (diagStatusEl) diagStatusEl.textContent = text;
+        };
+
+        if (typeof maintenanceApi.getDiagnostics === 'function') {
+            maintenanceApi.getDiagnostics().then(function (res) {
+                if (!res || !res.ok) return;
+                var data = res.data || {};
+                if (diagVersionEl) diagVersionEl.textContent = data.currentVersion || '-';
+                if (diagSystemEl) {
+                    var osLabel = data.platform === 'win32' ? 'Windows' : (data.platform || '');
+                    diagSystemEl.textContent = osLabel + ' ' + (data.arch || '');
+                }
+                if (diagDbEl) diagDbEl.textContent = data.dbExists ? formatBytes(data.dbSize) : 'tidak ditemukan';
+                if (diagLogsEl) {
+                    var logs = data.logs || [];
+                    var total = logs.reduce(function (sum, item) { return sum + (Number(item.size) || 0); }, 0);
+                    diagLogsEl.textContent = logs.length ? logs.length + ' berkas (' + formatBytes(total) + ')' : 'belum ada';
+                }
+            }).catch(function () { /* abaikan */ });
+        }
+
+        if (btnDiagExport) {
+            btnDiagExport.addEventListener('click', function () {
+                btnDiagExport.disabled = true;
+                setDiagStatus('Menyiapkan berkas diagnostik...');
+                maintenanceApi.exportLogs().then(function (res) {
+                    btnDiagExport.disabled = false;
+                    if (!res || !res.ok) {
+                        setDiagStatus((res && res.error) || 'Berkas diagnostik belum berhasil dibuat.');
+                        return;
+                    }
+                    var data = res.data || {};
+                    if (data.canceled) {
+                        setDiagStatus('Ekspor dibatalkan.');
+                        return;
+                    }
+                    var nama = String(data.path || '').split(/[\\/]/).pop();
+                    setDiagStatus('Berkas tersimpan: ' + nama + ' (' + formatBytes(data.size) + ')');
+                }).catch(function (err) {
+                    btnDiagExport.disabled = false;
+                    setDiagStatus((err && err.message) || 'Berkas diagnostik belum berhasil dibuat.');
+                });
+            });
         }
     }
 })();

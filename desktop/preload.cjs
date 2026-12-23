@@ -11,6 +11,11 @@ contextBridge.exposeInMainWorld('kasbos', {
   checkUpdate: () => ipcRenderer.invoke('kasbos:update:check'),
   installUpdate: () => ipcRenderer.invoke('kasbos:update:install'),
   getUpdateStatus: () => ipcRenderer.invoke('kasbos:update:status'),
+  createBackup: () => ipcRenderer.invoke('kasbos:backup:create'),
+  restoreBackup: () => ipcRenderer.invoke('kasbos:backup:restore'),
+  getBackupInfo: () => ipcRenderer.invoke('kasbos:backup:info'),
+  getDiagnostics: () => ipcRenderer.invoke('kasbos:diagnostics:info'),
+  exportLogs: () => ipcRenderer.invoke('kasbos:diagnostics:export'),
   onUpdateProgress: (callback) => {
     if (typeof callback !== 'function') return () => {};
     const listener = (_event, payload) => callback(payload);

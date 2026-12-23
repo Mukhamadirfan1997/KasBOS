@@ -1,6 +1,6 @@
 # Catatan Progres Pengembangan KasBOS
 
-Terakhir diperbarui: 22 Desember 2026
+Terakhir diperbarui: 23 Desember 2026
 
 ## Ringkasan Produk
 KasBOS adalah aplikasi desktop Windows (Electron + Laravel 13) untuk membantu
@@ -70,6 +70,22 @@ pengguna. Data ARKAS tidak diubah.
   https://github.com/Mukhamadirfan1997/KasBOS/releases/tag/v1.0.0
   dengan aset `KasBOS-Setup-1.0.0.exe`, `kasbos-update.json`, dan
   `KASBOS-SHA256SUMS.txt`.
+
+### 9. Backup, Pemulihan, Diagnostik (v1.1.0)
+- Kartu **Backup & Pulihkan Data** di Pengaturan: membuat ZIP berisi
+  `database.sqlite` (+ sidecar), logo, storage aplikasi, dan `app.key`;
+  memulihkan backup dengan pencadangan otomatis lebih dulu lalu restart.
+- Backup otomatis `pre-update` dan `pre-restore` disimpan di
+  `%APPDATA%\KasBOS\backups` (maksimal 5 berkas otomatis terbaru).
+- Kartu **Diagnostik & Ekspor Log** di Pengaturan: ringkasan versi, sistem,
+  ukuran database, dan log; ekspor ZIP log `ui.log`, `php.log`,
+  `migrate.log`, log Laravel, serta ringkasan dengan sensor nilai sensitif.
+- Tautan **Backup & Diagnostik** ditambahkan di sidebar menu Sistem.
+- Zip backup/ekspor memakai modul internal `desktop/zip.cjs` tanpa dependensi
+  tambahan.
+- Dropdown tahun K7B/K7C tidak lagi kembali ke tahun sebelumnya saat diganti;
+  ID anggaran tahun lain diabaikan dan bulan dipilih otomatis.
+- Tombol **Keluar** tetap di kanan atas dengan ukuran tombol standar.
 
 ## Langkah Berikutnya (Usulan)
 - Uji coba instalasi bersih di komputer pengguna.

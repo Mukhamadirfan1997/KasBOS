@@ -38,6 +38,12 @@
             <a href="{{ route('pengaturan.index') }}" class="nav-link {{ request()->routeIs('pengaturan.*') ? 'active' : '' }}">
                 <span class="nav-ico">&#9881;</span> Pengaturan
             </a>
+            <a href="{{ route('pengaturan.index') }}#backup-data" class="nav-link">
+                <span class="nav-ico">&#128190;</span> Backup &amp; Diagnostik
+            </a>
+            <button type="button" class="nav-link nav-button" data-open-update>
+                <span class="nav-ico">&#8635;</span> Periksa Pembaruan
+            </button>
         </nav>
 
         <div class="sidebar-foot">
@@ -58,7 +64,7 @@
                 @endif
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button type="submit" class="btn btn-ghost btn-sm" title="Keluar dari aplikasi">Keluar</button>
+                    <button type="submit" class="btn btn-ghost" title="Keluar dari aplikasi">Keluar</button>
                 </form>
             </div>
         </header>
@@ -81,6 +87,36 @@
             @yield('content')
         </div>
     </main>
+</div>
+
+<div class="modal-overlay" id="update-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="update-modal-title">
+        <div class="modal-head">
+            <h2 id="update-modal-title">Pembaruan Aplikasi</h2>
+            <button type="button" class="modal-close" data-close-update aria-label="Tutup">&times;</button>
+        </div>
+        <p class="modal-sub">
+            Periksa ketersediaan versi terbaru KasBOS. Bila tersedia, pembaruan akan diunduh, diverifikasi keamanannya,
+            lalu dipasang di komputer ini.
+        </p>
+        <div class="update-widget" data-update-widget>
+            <div class="alert alert-info" data-update-unsupported style="display:none;margin-bottom:0;">
+                Pembaruan otomatis hanya tersedia saat KasBOS dijalankan sebagai aplikasi desktop.
+            </div>
+            <div data-update-panel style="display:none;">
+                <div class="summary-box" style="margin-bottom:12px;">
+                    <div class="summary-line"><span>Versi terpasang</span><strong data-update-local>-</strong></div>
+                    <div class="summary-line"><span>Versi terbaru</span><strong data-update-remote>-</strong></div>
+                    <div class="summary-line"><span>Status</span><strong data-update-status>Belum diperiksa</strong></div>
+                </div>
+                <div class="form-hint" data-update-notes style="margin-bottom:10px;white-space:pre-line;"></div>
+                <div class="form-actions" style="margin-top:0;">
+                    <button type="button" class="btn" data-update-check>Periksa Pembaruan</button>
+                    <button type="button" class="btn btn-success" data-update-install style="display:none;">Unduh &amp; Pasang Pembaruan</button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 @else
     @yield('content')

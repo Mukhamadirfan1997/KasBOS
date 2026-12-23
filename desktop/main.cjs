@@ -21,6 +21,7 @@ const https = require('https');
 const net = require('net');
 const os = require('os');
 const path = require('path');
+const { buildZip, readZip } = require('./zip.cjs');
 
 const APP_FOLDER = 'KasBOS';
 const LEGACY_APP_FOLDER = 'LAPBOS';
@@ -972,6 +973,20 @@ async function installUpdate() {
     throw new Error(message);
   }
 
+  // Cadangkan data lokal sebelum memasang pembaruan.
+  writeUpdateStatus({ stage: 'backing-up', message: 'Mencadangkan data sebelum pembaruan...' });
+  broadcastUpdateProgress({ stage: 'backing-up' });
+  try {
+    stopPhpServer();
+    createAutoBackup('pre-update');
+  } catch (error) {
+    const message = 'Data belum berhasil dicadangkan sehingga pembaruan dibatalkan: ' +
+      (error && error.message ? error.message : String(error));
+    writeUpdateStatus({ stage: 'failed', message });
+    broadcastUpdateProgress({ stage: 'failed', message });
+    throw new Error(message);
+  }
+
   const scriptPath = path.join(paths.tempDir, 'install-update.ps1');
   const script = [
     'param([string]$Installer, [int]$ProcessId, [string]$AppExe, [string]$StatusFile, [string]$Version)',
@@ -1050,6 +1065,457 @@ function registerUpdateIpc() {
       status: readUpdateStatus(),
     },
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Backup & pulihkan data lokal
+// ---------------------------------------------------------------------------
+
+const BACKUP_SCHEMA = 1;
+const BACKUP_KEEP_AUTO = 5;
+
+function dataTimestamp(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return (
+    `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-` +
+    `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
+  );
+}
+
+function listFilesRecursive(dir) {
+  const out = [];
+  const walk = (current) => {
+    let list;
+    try {
+      list = fs.readdirSync(current, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const item of list) {
+      const full = path.join(current, item.name);
+      if (item.isDirectory()) walk(full);
+      else if (item.isFile()) out.push(full);
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+function backupsDir() {
+  return path.join(app.getPath('userData'), 'backups');
+}
+
+function buildBackupEntries(paths, reason) {
+  const entries = [];
+  const addFile = (rel) => {
+    const full = path.join(paths.userData, rel);
+    try {
+      const st = fs.statSync(full);
+      if (!st.isFile()) return;
+      entries.push({ name: rel.split(path.sep).join('/'), data: fs.readFileSync(full), date: st.mtime });
+    } catch {
+      // berkas tidak ada
+    }
+  };
+
+  addFile('app.key');
+  addFile('app/database/database.sqlite');
+  for (const suffix of ['-wal', '-shm', '-journal']) {
+    addFile('app/database/database.sqlite' + suffix);
+  }
+  for (const relDir of ['app/public/uploads', 'app/storage/app/private', 'app/storage/app/public']) {
+    for (const full of listFilesRecursive(path.join(paths.userData, relDir))) {
+      const rel = path.relative(paths.userData, full).split(path.sep).join('/');
+      try {
+        const st = fs.statSync(full);
+        entries.push({ name: rel, data: fs.readFileSync(full), date: st.mtime });
+      } catch {
+        // lewati berkas yang terkunci
+      }
+    }
+  }
+
+  if (!entries.some((e) => e.name === 'app/database/database.sqlite')) {
+    throw new Error('Database lokal belum ditemukan sehingga backup tidak dapat dibuat.');
+  }
+
+  const manifest = {
+    schema: BACKUP_SCHEMA,
+    app: 'KasBOS',
+    appVersion: app.getVersion(),
+    createdAt: new Date().toISOString(),
+    reason: reason || 'manual',
+    files: entries.map((e) => e.name),
+  };
+  return [
+    { name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest, null, 2), 'utf8') },
+    ...entries,
+  ];
+}
+
+function createBackupArchive(destPath, reason) {
+  const paths = resolvePaths();
+  const entries = buildBackupEntries(paths, reason);
+  const buffer = buildZip(entries);
+  fs.mkdirSync(path.dirname(destPath), { recursive: true });
+  fs.writeFileSync(destPath, buffer);
+  return {
+    path: destPath,
+    size: buffer.length,
+    files: entries.length - 1,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+function pruneAutoBackups() {
+  const dir = backupsDir();
+  let files = [];
+  try {
+    files = fs.readdirSync(dir).filter((name) => /^auto-(pre-update|pre-restore)-.+\.zip$/i.test(name));
+  } catch {
+    return;
+  }
+  files.sort((a, b) => {
+    try {
+      return fs.statSync(path.join(dir, b)).mtimeMs - fs.statSync(path.join(dir, a)).mtimeMs;
+    } catch {
+      return 0;
+    }
+  });
+  for (const name of files.slice(BACKUP_KEEP_AUTO)) {
+    try { fs.unlinkSync(path.join(dir, name)); } catch { /* abaikan */ }
+  }
+}
+
+function createAutoBackup(reason) {
+  const dest = path.join(backupsDir(), `auto-${reason}-${dataTimestamp()}.zip`);
+  const info = createBackupArchive(dest, reason);
+  pruneAutoBackups();
+  return info;
+}
+
+function backupInfo() {
+  const paths = resolvePaths();
+  const dir = backupsDir();
+  let last = null;
+  try {
+    for (const name of fs.readdirSync(dir).filter((n) => n.toLowerCase().endsWith('.zip'))) {
+      const full = path.join(dir, name);
+      const st = fs.statSync(full);
+      if (!last || st.mtimeMs > last.mtimeMs) {
+        last = { name, mtimeMs: st.mtimeMs, size: st.size };
+      }
+    }
+  } catch {
+    // belum ada folder backup
+  }
+  let dbSize = 0;
+  try { dbSize = fs.statSync(paths.dbPath).size; } catch { /* belum ada */ }
+  return {
+    currentVersion: app.getVersion(),
+    dbExists: fs.existsSync(paths.dbPath),
+    dbSize,
+    backupsDir: dir,
+    lastBackup: last
+      ? { name: last.name, size: last.size, modifiedAt: new Date(last.mtimeMs).toISOString() }
+      : null,
+  };
+}
+
+function validateBackupEntries(entries) {
+  const names = entries.map((e) => e.name);
+  if (!names.includes('app/database/database.sqlite')) {
+    throw new Error('Berkas backup tidak memuat database KasBOS.');
+  }
+  const manifestEntry = entries.find((e) => e.name === 'manifest.json');
+  if (manifestEntry) {
+    let parsed;
+    try {
+      parsed = JSON.parse(manifestEntry.data.toString('utf8'));
+    } catch {
+      throw new Error('Manifest backup tidak valid.');
+    }
+    if (!parsed || parsed.schema !== BACKUP_SCHEMA || parsed.app !== 'KasBOS') {
+      throw new Error('Format backup tidak dikenali atau berasal dari versi yang tidak didukung.');
+    }
+  }
+  const allowed = (name) =>
+    name === 'manifest.json' ||
+    name === 'app.key' ||
+    /^app\/database\/database\.sqlite(-wal|-shm|-journal)?$/.test(name) ||
+    name.startsWith('app/public/uploads/') ||
+    name.startsWith('app/storage/app/private/') ||
+    name.startsWith('app/storage/app/public/');
+  for (const name of names) {
+    const segments = name.split('/');
+    if (name.includes('\\') || name.startsWith('/') || segments.some((s) => s === '..' || s === '.' || s === '')) {
+      throw new Error('Nama berkas di dalam backup tidak aman: ' + name);
+    }
+    if (!allowed(name)) {
+      throw new Error('Backup memuat berkas yang tidak diizinkan: ' + name);
+    }
+  }
+}
+
+function removeDirContents(dir) {
+  try {
+    for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
+      fs.rmSync(path.join(dir, item.name), { recursive: true, force: true, maxRetries: 3, retryDelay: 80 });
+    }
+  } catch {
+    // folder belum ada
+  }
+}
+
+function applyBackupEntries(paths, entries) {
+  for (const rel of [
+    'app.key',
+    'app/database/database.sqlite',
+    'app/database/database.sqlite-wal',
+    'app/database/database.sqlite-shm',
+    'app/database/database.sqlite-journal',
+  ]) {
+    try { fs.rmSync(path.join(paths.userData, rel), { force: true }); } catch { /* abaikan */ }
+  }
+  removeDirContents(path.join(paths.userData, 'app', 'public', 'uploads'));
+  removeDirContents(path.join(paths.userData, 'app', 'storage', 'app', 'private'));
+  removeDirContents(path.join(paths.userData, 'app', 'storage', 'app', 'public'));
+
+  const root = path.resolve(paths.userData);
+  for (const entry of entries) {
+    if (entry.name === 'manifest.json') continue;
+    const resolved = path.resolve(path.join(root, ...entry.name.split('/')));
+    if (!resolved.startsWith(root + path.sep)) {
+      throw new Error('Tujuan ekstraksi tidak aman: ' + entry.name);
+    }
+    fs.mkdirSync(path.dirname(resolved), { recursive: true });
+    fs.writeFileSync(resolved, entry.data);
+  }
+  try { fs.rmSync(path.join(paths.userData, 'migrate-stamp'), { force: true }); } catch { /* abaikan */ }
+  ensureStorageDirs(paths.backendDir);
+}
+
+// ---------------------------------------------------------------------------
+// Diagnostik & ekspor log
+// ---------------------------------------------------------------------------
+
+function sanitizeLogText(text) {
+  return String(text)
+    .replace(/((?:password|passphrase|secret|token|authorization|api[_-]?key|app[_-]?key|encrypted|pin)\s*["']?\s*[=:]\s*["']?)([^\s"',;]+)/gi, '$1[disensor]')
+    .replace(/("(?:password|passphrase|secret|token|authorization|api_key|app_key)"\s*:\s*)"[^"]*"/gi, '$1"[disensor]"')
+    .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, 'Bearer [disensor]')
+    .replace(/base64:[A-Za-z0-9+/=]{20,}/g, 'base64:[disensor]');
+}
+
+function readTailText(file, maxBytes = 1024 * 1024) {
+  try {
+    const st = fs.statSync(file);
+    const start = Math.max(0, st.size - maxBytes);
+    const fd = fs.openSync(file, 'r');
+    try {
+      const buf = Buffer.alloc(st.size - start);
+      fs.readSync(fd, buf, 0, buf.length, start);
+      return buf.toString('utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return '';
+  }
+}
+
+function diagnosticsInfo() {
+  const paths = resolvePaths();
+  const logs = [];
+  const addLog = (name, full) => {
+    try {
+      const st = fs.statSync(full);
+      logs.push({ name, size: st.size, modifiedAt: new Date(st.mtimeMs).toISOString() });
+    } catch {
+      // log belum ada
+    }
+  };
+  addLog('logs/ui.log', path.join(paths.logDir, 'ui.log'));
+  addLog('logs/php.log', path.join(paths.logDir, 'php.log'));
+  addLog('logs/migrate.log', path.join(paths.logDir, 'migrate.log'));
+  for (const full of listFilesRecursive(path.join(paths.backendDir, 'storage', 'logs'))) {
+    if (full.toLowerCase().endsWith('.log')) {
+      addLog('laravel/' + path.basename(full), full);
+    }
+  }
+  let dbSize = 0;
+  try { dbSize = fs.statSync(paths.dbPath).size; } catch { /* belum ada */ }
+  const info = backupInfo();
+  return {
+    currentVersion: app.getVersion(),
+    electron: process.versions.electron || '',
+    chrome: process.versions.chrome || '',
+    node: process.versions.node || '',
+    platform: process.platform,
+    arch: process.arch,
+    osRelease: os.release(),
+    userData: paths.userData,
+    backendDir: paths.backendDir,
+    dbExists: fs.existsSync(paths.dbPath),
+    dbSize,
+    appKeyExists: fs.existsSync(path.join(paths.userData, 'app.key')),
+    backupsDir: info.backupsDir,
+    lastBackup: info.lastBackup,
+    logs,
+  };
+}
+
+function registerMaintenanceIpc() {
+  ipcMain.handle('kasbos:backup:info', () => {
+    try {
+      return { ok: true, data: backupInfo() };
+    } catch (error) {
+      return { ok: false, error: error && error.message ? error.message : String(error) };
+    }
+  });
+
+  ipcMain.handle('kasbos:backup:create', async () => {
+    try {
+      const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+      const picked = await dialog.showSaveDialog(parent, {
+        title: 'Simpan Backup KasBOS',
+        defaultPath: path.join(app.getPath('documents'), `KasBOS-Backup-${dataTimestamp()}.zip`),
+        filters: [{ name: 'Backup KasBOS (*.zip)', extensions: ['zip'] }],
+      });
+      if (picked.canceled || !picked.filePath) {
+        return { ok: true, data: { canceled: true } };
+      }
+      const info = createBackupArchive(picked.filePath, 'manual');
+      return { ok: true, data: info };
+    } catch (error) {
+      return { ok: false, error: error && error.message ? error.message : String(error) };
+    }
+  });
+
+  ipcMain.handle('kasbos:backup:restore', async () => {
+    try {
+      const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+      const picked = await dialog.showOpenDialog(parent, {
+        title: 'Pilih Berkas Backup KasBOS',
+        defaultPath: app.getPath('documents'),
+        filters: [{ name: 'Backup KasBOS (*.zip)', extensions: ['zip'] }],
+        properties: ['openFile'],
+      });
+      if (picked.canceled || !picked.filePaths || !picked.filePaths[0]) {
+        return { ok: true, data: { canceled: true } };
+      }
+      const source = picked.filePaths[0];
+      const entries = readZip(fs.readFileSync(source));
+      validateBackupEntries(entries);
+      let meta = null;
+      const manifestEntry = entries.find((e) => e.name === 'manifest.json');
+      if (manifestEntry) {
+        try { meta = JSON.parse(manifestEntry.data.toString('utf8')); } catch { meta = null; }
+      }
+      const dibuat = meta && meta.createdAt ? new Date(meta.createdAt).toLocaleString('id-ID') : '-';
+      const confirm = await dialog.showMessageBox(parent, {
+        type: 'warning',
+        buttons: ['Batal', 'Pulihkan'],
+        defaultId: 0,
+        cancelId: 0,
+        title: 'Pulihkan Backup',
+        message: 'Pulihkan data KasBOS dari backup ini?',
+        detail:
+          'Berkas: ' + path.basename(source) +
+          '\nDibuat: ' + dibuat +
+          '\n\nData saat ini akan dicadangkan otomatis terlebih dahulu, lalu aplikasi dimulai ulang.',
+      });
+      if (confirm.response !== 1) {
+        return { ok: true, data: { canceled: true } };
+      }
+
+      stopPhpServer();
+      const paths = resolvePaths();
+      const safety = createAutoBackup('pre-restore');
+      applyBackupEntries(paths, entries);
+      setTimeout(() => {
+        try { app.relaunch(); } catch { /* abaikan */ }
+        app.exit(0);
+      }, 900);
+      return {
+        ok: true,
+        data: { restored: true, restarting: true, source, autoBackup: safety.path },
+      };
+    } catch (error) {
+      return { ok: false, error: error && error.message ? error.message : String(error) };
+    }
+  });
+
+  ipcMain.handle('kasbos:diagnostics:info', () => {
+    try {
+      return { ok: true, data: diagnosticsInfo() };
+    } catch (error) {
+      return { ok: false, error: error && error.message ? error.message : String(error) };
+    }
+  });
+
+  ipcMain.handle('kasbos:diagnostics:export', async () => {
+    try {
+      const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+      const picked = await dialog.showSaveDialog(parent, {
+        title: 'Simpan Log & Diagnostik KasBOS',
+        defaultPath: path.join(app.getPath('documents'), `KasBOS-Diagnostik-${dataTimestamp()}.zip`),
+        filters: [{ name: 'Arsip ZIP (*.zip)', extensions: ['zip'] }],
+      });
+      if (picked.canceled || !picked.filePath) {
+        return { ok: true, data: { canceled: true } };
+      }
+
+      const info = diagnosticsInfo();
+      const paths = resolvePaths();
+      const entries = [];
+      const seen = new Set();
+      const addLogEntry = (name, full) => {
+        if (seen.has(name)) return;
+        const raw = readTailText(full, 1024 * 1024);
+        if (raw === '' && !fs.existsSync(full)) return;
+        seen.add(name);
+        entries.push({ name, data: Buffer.from(sanitizeLogText(raw), 'utf8') });
+      };
+      addLogEntry('logs/ui.log', path.join(paths.logDir, 'ui.log'));
+      addLogEntry('logs/php.log', path.join(paths.logDir, 'php.log'));
+      addLogEntry('logs/migrate.log', path.join(paths.logDir, 'migrate.log'));
+      for (const full of listFilesRecursive(path.join(paths.backendDir, 'storage', 'logs'))) {
+        if (full.toLowerCase().endsWith('.log')) {
+          addLogEntry('laravel/' + path.basename(full), full);
+        }
+      }
+
+      const ringkasan = [
+        'KasBOS — Ringkasan Diagnostik',
+        'Dibuat: ' + new Date().toISOString(),
+        'Versi aplikasi: ' + info.currentVersion,
+        'Electron: ' + info.electron,
+        'Chrome: ' + info.chrome,
+        'Node: ' + info.node,
+        'Platform: ' + info.platform + ' ' + info.arch,
+        'OS: ' + info.osRelease,
+        'Database lokal: ' + (info.dbExists ? info.dbSize + ' byte' : 'tidak ditemukan'),
+        'Kunci aplikasi: ' + (info.appKeyExists ? 'ada' : 'tidak ada'),
+        'Backup terakhir: ' + (info.lastBackup ? info.lastBackup.name : '-'),
+        'Log: ' + (info.logs.length ? info.logs.map((l) => l.name + ' (' + l.size + ' B)').join(', ') : 'belum ada'),
+        '',
+        'Catatan: nilai sensitif (passphrase, token, kunci) telah disensor otomatis.',
+      ].join('\n');
+      entries.unshift({ name: 'ringkasan.txt', data: Buffer.from(ringkasan + '\n', 'utf8') });
+      entries.push({ name: 'diagnostics.json', data: Buffer.from(JSON.stringify(info, null, 2), 'utf8') });
+
+      const buffer = buildZip(entries);
+      fs.mkdirSync(path.dirname(picked.filePath), { recursive: true });
+      fs.writeFileSync(picked.filePath, buffer);
+      return {
+        ok: true,
+        data: { path: picked.filePath, size: buffer.length, files: entries.length },
+      };
+    } catch (error) {
+      return { ok: false, error: error && error.message ? error.message : String(error) };
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1281,6 +1747,7 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
     registerUpdateIpc();
+    registerMaintenanceIpc();
 
     let paths = null;
     try {

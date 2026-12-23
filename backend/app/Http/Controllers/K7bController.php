@@ -181,8 +181,9 @@ class K7bController extends Controller
 
             $data['sumberList'] = $this->sekolahRepo->sumberDana($data['tahun']);
 
-            if ($data['idAnggaran'] === '') {
-                $data['idAnggaran'] = (string) ($data['sumberList'][0]['id_anggaran'] ?? '');
+            $idTersedia = array_column($data['sumberList'], 'id_anggaran');
+            if ($data['idAnggaran'] === '' || ! in_array($data['idAnggaran'], $idTersedia, true)) {
+                $data['idAnggaran'] = (string) ($idTersedia[0] ?? '');
             }
 
             if ($data['idAnggaran'] === '') {
@@ -211,7 +212,7 @@ class K7bController extends Controller
 
             $total = [
                 'awal_bank' => 0.0, 'awal_tunai' => 0.0,
-                'penerimaan' => 0.0, 'pengeluaran' => 0.0,
+                'penerimaan' => 0.0, 'pengeluaran' => 0.0, 'tarik_tunai' => 0.0,
                 'akhir_bank' => 0.0, 'akhir_tunai' => 0.0,
             ];
             foreach ($data['register'] as $row) {
@@ -219,6 +220,7 @@ class K7bController extends Controller
                 $total['awal_tunai'] += $row['saldo_awal_tunai'];
                 $total['penerimaan'] += $row['penerimaan'];
                 $total['pengeluaran'] += $row['pengeluaran'];
+                $total['tarik_tunai'] += $row['tarik_tunai'] ?? 0.0;
                 $total['akhir_bank'] += $row['saldo_akhir_bank'];
                 $total['akhir_tunai'] += $row['saldo_akhir_tunai'];
             }
@@ -236,6 +238,19 @@ class K7bController extends Controller
                     (int) $p->bulan => $this->penutupan->nilaiPecahan((array) ($p->pecahan ?? [])),
                 ])
                 ->all();
+
+            // Pemeriksaan fisik: bandingkan kas tunai menurut buku dengan jumlah pecahan yang diisi di K7B.
+            foreach ($data['register'] as &$row) {
+                $nilaiPecahan = $data['pecahanPerBulan'][$row['bulan']] ?? null;
+                $selisihPemeriksaan = (float) $row['saldo_akhir_tunai'] - (float) ($nilaiPecahan ?? 0);
+
+                $row['nilai_pecahan'] = $nilaiPecahan;
+                $row['selisih_pemeriksaan'] = $selisihPemeriksaan;
+                $row['status_pemeriksaan'] = $nilaiPecahan === null
+                    ? 'belum'
+                    : (abs($selisihPemeriksaan) < 0.5 ? 'cocok' : 'selisih');
+            }
+            unset($row);
 
             $penjab = ! empty($data['anggaran']['id_penjab'] ?? null)
                 ? $this->sekolahRepo->penjabById((string) $data['anggaran']['id_penjab'])

@@ -27,7 +27,7 @@ class ArkasK7bRepository
      *   bulan: int, nama_bulan: string, id_periode: int, tanggal_aktivasi: string, tanggal_finish: string,
      *   saldo_awal_bank: float, saldo_awal_tunai: float, saldo_akhir_bank: float, saldo_akhir_tunai: float,
      *   penerimaan: float, pengeluaran: float, netto: float, selisih: float, valid: bool,
-     *   rincian_penerimaan: array<int, float>, rincian_pengeluaran: array<int, float>
+     *   tarik_tunai: float, rincian_penerimaan: array<int, float>, rincian_pengeluaran: array<int, float>
      * }>
      */
     public function register(string $idAnggaran, int $tahun, ?int $bulanDari = null, ?int $bulanSampai = null): array
@@ -92,6 +92,7 @@ class ArkasK7bRepository
 
         $incomeTypes = $config['income'];
         $expenseTypes = $config['expense'];
+        $tarikTunaiTypes = $config['tarik_tunai'] ?? [];
 
         $result = [];
         $bulanDari ??= 1;
@@ -111,10 +112,15 @@ class ArkasK7bRepository
 
             $penerimaan = 0.0;
             $pengeluaran = 0.0;
+            $tarikTunai = 0.0;
             $rincianPenerimaan = [];
             $rincianPengeluaran = [];
 
             foreach ($bulanMutasi as $idRefBku => $total) {
+                if (in_array($idRefBku, $tarikTunaiTypes, true)) {
+                    $tarikTunai += $total;
+                }
+
                 if (in_array($idRefBku, $incomeTypes, true)) {
                     $penerimaan += $total;
                     $rincianPenerimaan[$idRefBku] = $total;
@@ -149,6 +155,7 @@ class ArkasK7bRepository
                 'saldo_akhir_tunai' => $saldoAkhirTunai,
                 'penerimaan' => $penerimaan,
                 'pengeluaran' => $pengeluaran,
+                'tarik_tunai' => $tarikTunai,
                 'netto' => $netto,
                 'selisih' => $selisih,
                 'valid' => abs($selisih) < 0.01,

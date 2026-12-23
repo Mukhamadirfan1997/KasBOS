@@ -1,7 +1,7 @@
 {
   "name": "kasbos",
   "productName": "KasBOS",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "KasBOS — Laporan BOS K7B & K7C: Register Penutupan Kas dan Berita Acara Pemeriksaan Kas dari database ARKAS (read-only)",
   "main": "main.cjs",
   "author": "KasBOS",
@@ -29,6 +29,7 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "zip.cjs",
       "package.json"
     ],
     "extraResources": [

@@ -17,6 +17,14 @@
 /backend/storage/framework/views/*
 /backend/.phpunit.result.cache
 
+# Dokumen & data pribadi (tidak ikut diunggah)
+/PEDOMAN PROJEK-ARKAS/
+/*.xlsm
+/*.xlsx
+/*.pdf
+/*.csv
+/*.docx
+
 # OS / editor
 Thumbs.db
 .DS_Store

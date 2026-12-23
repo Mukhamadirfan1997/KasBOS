@@ -336,8 +336,11 @@ class K7cController extends Controller
 
             $data['sumberList'] = $this->sekolahRepo->sumberDana($data['tahun']);
 
-            if ($data['idAnggaran'] === '') {
-                $data['idAnggaran'] = (string) ($data['sumberList'][0]['id_anggaran'] ?? '');
+            $idTersedia = array_column($data['sumberList'], 'id_anggaran');
+            if ($data['idAnggaran'] === '' || ! in_array($data['idAnggaran'], $idTersedia, true)) {
+                $data['idAnggaran'] = (string) ($idTersedia[0] ?? '');
+                // ID anggaran berganti (mis. tahun diganti) → pilih bulan tersedia secara otomatis.
+                $data['bulan'] = 0;
             }
 
             if ($data['idAnggaran'] !== '') {
@@ -346,7 +349,7 @@ class K7cController extends Controller
                     $data['tahun'] = $data['anggaran']['tahun_anggaran'];
                     $data['bulanList'] = $this->k7bRepo->bulanTersedia($data['idAnggaran']);
 
-                    if ($data['bulan'] === 0) {
+                    if ($data['bulan'] === 0 || ! in_array($data['bulan'], $data['bulanList'], true)) {
                         $data['bulan'] = (int) (end($data['bulanList']) ?: 0);
                     }
 
