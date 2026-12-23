@@ -117,7 +117,7 @@
                             <div class="summary-line"><span>Kepala sekolah</span><strong>{{ $formulir['nama_kepala'] ?: '-' }}</strong></div>
                         </div>
                         <div class="summary-box">
-                            <div class="summary-line"><span>Jumlah total penerimaan</span><strong>{{ \App\Support\Format::rupiah($formulir['penerimaan']) }}</strong></div>
+                            <div class="summary-line"><span>Jumlah total penerimaan <small class="text-muted">(saldo awal + pencairan)</small></span><strong>{{ \App\Support\Format::rupiah($formulir['penerimaan']) }}</strong></div>
                             <div class="summary-line"><span>Jumlah total pengeluaran</span><strong>{{ \App\Support\Format::rupiah($formulir['pengeluaran']) }}</strong></div>
                             <div class="summary-line" style="border-top:1px dashed #cbd5e1;margin-top:6px;padding-top:8px;">
                                 <span><strong>Saldo Buku (A)</strong></span>
@@ -307,10 +307,11 @@
                                 </tr>
                             </thead>
                             <tbody>
-                            @foreach ($register as $i => $row)
+                            @php $registerRows = array_values($register); @endphp
+                            @foreach ($registerRows as $i => $row)
                                 @php
                                     $aktif = (int) $row['bulan'] === (int) ($formulir['bulan'] ?? $bulanSampai);
-                                    $tglLalu = $register[$i - 1]['tanggal_finish'] ?? null;
+                                    $tglLalu = $registerRows[$i - 1]['tanggal_finish'] ?? null;
                                     $nilaiPecahan = $pecahanPerBulan[$row['bulan']] ?? null;
                                 @endphp
                                 <tr @class(['row-highlight' => $aktif])>

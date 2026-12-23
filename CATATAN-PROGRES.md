@@ -158,6 +158,17 @@ pengguna. Data ARKAS tidak diubah.
 - Tes: 20 tes lulus; `LaporanFlowTest` 10 tes / 87 assertion termasuk cek
   urutan kolom dan angka murni 2026 (180.320.000, bukan 188.061.545).
 
+### 14. Nomor Tabel & Penerimaan Saldo Berjalan Form K7B (v1.1.4)
+- Nomor urut register K7B diperbaiki: memakai indeks urut baris
+  (`array_values`), bukan kunci bulan, sehingga tabel dimulai dari No 1.
+- **Jumlah Total Penerimaan** pada formulir BOS-K7b kini = saldo awal bulan
+  (bank + tunai) + pencairan Dana BOS bulan itu, sehingga
+  `D - K = Saldo Buku` selalu logis. Contoh Desember 2024:
+  penerimaan 16.455.000, pengeluaran 16.455.000, saldo buku 0 (bukan
+  penerimaan 0 dengan pengeluaran 16.455.000).
+- Ringkasan formulir di layar diberi label kecil "(saldo awal + pencairan)".
+- Tes: 21 tes lulus; `LaporanFlowTest` 11 tes / 98 assertion.
+
 ## Langkah Berikutnya (Usulan)
 - Uji coba instalasi bersih dan pembaruan dari v1.0.0 ke v1.1.0 di komputer
   pengguna.

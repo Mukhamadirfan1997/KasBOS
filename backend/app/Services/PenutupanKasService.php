@@ -89,6 +89,10 @@ class PenutupanKasService
         $penjelasanKustom = $penjelasanTersimpan !== '';
         $penjelasan = $penjelasanKustom ? $penjelasanTersimpan : $penjelasanOtomatis;
 
+        // Formulir BOS-K7b: D = saldo awal (bank + tunai) + pencairan bulan ini,
+        // K = realisasi belanja bulan ini, sehingga A (D - K) = saldo akhir.
+        $penerimaanFormulir = (float) $row['saldo_awal_bank'] + (float) $row['saldo_awal_tunai'] + (float) $row['penerimaan'];
+
         return [
             'bulan' => $bulan,
             'nama_bulan' => (string) $row['nama_bulan'],
@@ -97,7 +101,8 @@ class PenutupanKasService
             'tanggal_penutupan_teks' => Format::tanggalIndo($tanggalPenutupan),
             'tanggal_lalu_teks' => Format::tanggalIndo($tanggalLalu),
             'tanggal_finish' => (string) ($row['tanggal_finish'] ?? ''),
-            'penerimaan' => (float) $row['penerimaan'],
+            'penerimaan' => $penerimaanFormulir,
+            'penerimaan_bulan_ini' => (float) $row['penerimaan'],
             'pengeluaran' => (float) $row['pengeluaran'],
             'saldo_buku' => $saldoBuku,
             'saldo_kas' => $jumlahKas,

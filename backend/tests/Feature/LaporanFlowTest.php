@@ -104,6 +104,8 @@ class LaporanFlowTest extends TestCase
                 'Status',
             ])
             ->assertSee('Keterangan singkat:')
+            ->assertSee('<td>1</td>', false)
+            ->assertSee('<td>12</td>', false)
             ->assertSee('180.320.000')
             ->assertDontSee('188.061.545')
             ->assertSee('Belum diisi')
@@ -153,6 +155,30 @@ class LaporanFlowTest extends TestCase
         ])->assertRedirect();
 
         $this->assertSame('Catatan uji Januari', K7bCatatan::where('bulan', 1)->value('keterangan'));
+    }
+
+    public function test_form_k7b_penerimaan_memakai_saldo_berjalan(): void
+    {
+        if (! $this->arkasAvailable()) {
+            $this->markTestSkipped('ARKAS tidak terpasang.');
+        }
+
+        $service = app(\App\Services\PenutupanKasService::class);
+
+        // Desember 2024: tidak ada pencairan baru, pengeluaran ditutup dari saldo awal.
+        $des = $service->build('Yk1e7V0k8Ua-y2tSJNvVIA', 2024, 12);
+        $this->assertNotNull($des);
+        $this->assertEqualsWithDelta(16455000, $des['penerimaan'], 0.01);
+        $this->assertEqualsWithDelta(16455000, $des['pengeluaran'], 0.01);
+        $this->assertEqualsWithDelta(0, $des['penerimaan'] - $des['pengeluaran'], 0.01);
+        $this->assertEqualsWithDelta($des['saldo_buku'], $des['penerimaan'] - $des['pengeluaran'], 0.01);
+
+        // Januari 2026: saldo awal + pencairan, dikurangi belanja = saldo akhir.
+        $jan = $service->build('xWItNR0KYUW9XCtaroWY1w', 2026, 1);
+        $this->assertNotNull($jan);
+        $this->assertEqualsWithDelta(90160000, $jan['penerimaan'], 0.01);
+        $this->assertEqualsWithDelta(9315000, $jan['pengeluaran'], 0.01);
+        $this->assertEqualsWithDelta($jan['saldo_buku'], $jan['penerimaan'] - $jan['pengeluaran'], 0.01);
     }
 
     public function test_k7c_store_pdf_dan_riwayat(): void
