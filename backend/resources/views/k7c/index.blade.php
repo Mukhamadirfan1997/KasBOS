@@ -152,7 +152,7 @@
                         </div>
                         <div class="summary-line">
                             <span><strong>Perbedaan (A − B)</strong></span>
-                            <strong class="{{ abs($k7b['perbedaan']) < 0.5 ? 'text-success' : 'text-danger' }}">{{ \App\Support\Format::rupiah($k7b['perbedaan']) }}</strong>
+                            <strong class="{{ abs($k7b['perbedaan']) < 1 ? 'text-success' : 'text-danger' }}">{{ \App\Support\Format::rupiah($k7b['perbedaan']) }}</strong>
                         </div>
                     </div>
                 </div>
@@ -308,4 +308,6 @@
     @elseif (! $error && empty($sumberList))
         <div class="alert alert-warning">Belum ada data tutup buku untuk tahun ini.</div>
     @endif
+
+    @include('partials.referensi-k7b')
 @endsection

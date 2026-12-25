@@ -36,8 +36,8 @@
         @else
             @php
                 $totalRiwayat = $items->total();
-                $jumlahCocok = $items->getCollection()->filter(fn ($i) => abs((float) $i->selisih) < 0.5)->count();
-                $jumlahBeda = $items->getCollection()->filter(fn ($i) => abs((float) $i->selisih) >= 0.5)->count();
+                $jumlahCocok = $items->getCollection()->filter(fn ($i) => abs((float) $i->selisih) < 1)->count();
+                $jumlahBeda = $items->getCollection()->filter(fn ($i) => abs((float) $i->selisih) >= 1)->count();
             @endphp
 
             <div class="grid grid-3" style="padding:16px 20px 4px;">
@@ -75,7 +75,7 @@
                     @foreach ($items as $i => $item)
                         @php
                             $selisih = (float) $item->selisih;
-                            $cocok = abs($selisih) < 0.5;
+                            $cocok = abs($selisih) < 1;
                         @endphp
                         <tr>
                             <td>{{ $items->firstItem() + $i }}</td>

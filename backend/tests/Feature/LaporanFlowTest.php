@@ -181,6 +181,22 @@ class LaporanFlowTest extends TestCase
         $this->assertEqualsWithDelta($jan['saldo_buku'], $jan['penerimaan'] - $jan['pengeluaran'], 0.01);
     }
 
+    public function test_k7b_selisih_pecahan_rupiah_dianggap_nol(): void
+    {
+        $service = app(\App\Services\PenutupanKasService::class);
+
+        $this->assertSame(
+            'Tidak ada perbedaan antara Saldo Buku dan Saldo Kas.',
+            $service->autoPenjelasan(0.4)
+        );
+        $this->assertSame(
+            'Tidak ada perbedaan antara Saldo Buku dan Saldo Kas.',
+            $service->autoPenjelasan(0.99)
+        );
+        $this->assertStringContainsString('Terdapat perbedaan', $service->autoPenjelasan(1.0));
+        $this->assertStringContainsString('Terdapat perbedaan', $service->autoPenjelasan(1.5));
+    }
+
     public function test_k7c_store_pdf_dan_riwayat(): void
     {
         if (! $this->arkasAvailable()) {

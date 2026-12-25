@@ -248,7 +248,7 @@ class K7bController extends Controller
                 $row['selisih_pemeriksaan'] = $selisihPemeriksaan;
                 $row['status_pemeriksaan'] = $nilaiPecahan === null
                     ? 'belum'
-                    : (abs($selisihPemeriksaan) < 0.5 ? 'cocok' : 'selisih');
+                    : (abs($selisihPemeriksaan) < 1 ? 'cocok' : 'selisih');
             }
             unset($row);
 

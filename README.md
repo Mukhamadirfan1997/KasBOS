@@ -8,7 +8,9 @@ KasBOS adalah aplikasi desktop Windows untuk membantu menyusun **K7B (Register P
 - **K7B — Register Penutupan Kas**
   - Pilih tahun, sumber dana (memilih revisi anggaran paling lengkap), dan rentang bulan (triwulan / semester / setahun).
   - Saldo awal & akhir bank/tunai diambil dari `aktivasi_bku`; penerimaan (Pencairan Dana BOS murni dari `Terima Dana BOS`) & pengeluaran (realisasi belanja nyata) dihitung dari transaksi `kas_umum` per `id_ref_bku`; pajak & bunga yang netral tidak dihitung. Urutan kolom register: Pencairan Dana BOS, Tarik Tunai, Saldo Bank, Realisasi Belanja, Kas Tunai, Jumlah Pecahan, Selisih, Status.
-  - Formulir BOS-K7b memakai saldo berjalan: Jumlah Total Penerimaan = saldo awal bulan (bank + tunai) + pencairan bulan itu, Jumlah Total Pengeluaran = realisasi belanja, sehingga D − K = Saldo Buku.
+  - Formulir BOS-K7b memakai saldo berjalan: Jumlah Total Penerimaan = saldo awal bulan (bank + tunai) + pencairan bulan itu, Jumlah Total Pengeluaran = realisasi belanja, sehingga D - K = Saldo Buku.
+  - Selisih pecahan rupiah di bawah Rp 1 (pembulatan) dianggap nol.
+  - Panel **Dasar Perhitungan & Referensi Formulir BOS-K7b** di halaman K7B/K7C memuat rumus D/K/A/B/Perbedaan beserta tautan panduan resmi dan contoh cetakan ARKAS.
   - Validasi otomatis: selisih perubahan saldo ditandai **Cocok / Periksa**.
   - Catatan per bulan tersimpan lokal, cetak PDF A4 landscape dengan kop dan blok tanda tangan.
 - **K7C — Berita Acara Pemeriksaan Kas**

@@ -1,6 +1,6 @@
 # Catatan Progres Pengembangan KasBOS
 
-Terakhir diperbarui: 23 Desember 2026
+Terakhir diperbarui: 25 Desember 2026
 
 ## Ringkasan Produk
 KasBOS adalah aplikasi desktop Windows (Electron + Laravel 13) untuk membantu
@@ -168,6 +168,26 @@ pengguna. Data ARKAS tidak diubah.
   penerimaan 0 dengan pengeluaran 16.455.000).
 - Ringkasan formulir di layar diberi label kecil "(saldo awal + pencairan)".
 - Tes: 21 tes lulus; `LaporanFlowTest` 11 tes / 98 assertion.
+
+### 15. Toleransi Pembulatan & Panel Dasar Perhitungan/Referensi (v1.1.5)
+- Selisih pecahan rupiah di bawah Rp 1 (mis. `0,4` atau `0,99` akibat
+  pembulatan data) kini dianggap nol pada K7B (perbedaan & penjelasan
+  otomatis), status pemeriksaan register, K7C (selisih, riwayat, selesai),
+  dan kalkulator JavaScript. Selisih mulai Rp 1 tetap ditampilkan.
+- Ditambahkan panel **Dasar Perhitungan & Referensi Formulir BOS-K7b**
+  (partial `partials/referensi-k7b.blade.php`) di halaman K7B dan K7C:
+  - Rumus D = saldo awal bank + tunai + pencairan, K = realisasi belanja,
+    A = D - K (saldo bank + tunai), B = uang kertas + logam + saldo bank,
+    Perbedaan = A - B, pajak & bunga netral.
+  - Tautan panduan pengisian K7b/K7c (Scribd) dan sistematika laporan
+    keuangan BOS, serta kutipan contoh cetakan resmi ARKAS SDN Toyaning II
+    Januari 2024 (D 75.440.000; K 3.411.000; A = B = 72.029.000; Perbedaan 0).
+  - Catatan bahwa template Excel sekolah yang memakai D = saldo bank dan
+    K = tarik tunai menghasilkan A hanya bank (A != B), berbeda dari formulir.
+- Tautan referensi dibuka di browser default melalui penanganan tautan
+  eksternal Electron; tabel register diberi tautan ke panel referensi.
+- Tes: 22 tes lulus / 149 assertion; `node --check backend/public/js/app.js`
+  bersih.
 
 ## Langkah Berikutnya (Usulan)
 - Uji coba instalasi bersih dan pembaruan dari v1.0.0 ke v1.1.0 di komputer

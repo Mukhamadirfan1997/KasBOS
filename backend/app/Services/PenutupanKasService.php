@@ -82,6 +82,12 @@ class PenutupanKasService
         $saldoBuku = $bank + $saldoTunaiBuku;
         $jumlahKas = $subKertas + $subLogam + $bank;
         $perbedaan = $saldoBuku - $jumlahKas;
+
+        // Selisih pecahan rupiah (mis. akibat pembulatan data) dianggap nol.
+        if (abs($perbedaan) < 1) {
+            $perbedaan = 0.0;
+        }
+
         $adaRincian = ($subKertas + $subLogam) > 0;
 
         $penjelasanOtomatis = $this->autoPenjelasan($perbedaan);
@@ -126,7 +132,7 @@ class PenutupanKasService
 
     public function autoPenjelasan(float $perbedaan): string
     {
-        if (abs($perbedaan) < 0.5) {
+        if (abs($perbedaan) < 1) {
             return 'Tidak ada perbedaan antara Saldo Buku dan Saldo Kas.';
         }
 

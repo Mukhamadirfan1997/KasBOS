@@ -139,6 +139,9 @@ class K7cController extends Controller
         }
 
         $selisih = $jumlahFisik - $saldoMenurutBuku;
+        if (abs($selisih) < 1) {
+            $selisih = 0.0;
+        }
 
         $penjab = $this->sekolahRepo->penjabPadaTanggal((int) $anggaran['tahun_anggaran'], $tanggalAcuan);
         if (($penjab['id_penjab'] ?? '') === '' && ! empty($anggaran['id_penjab'])) {

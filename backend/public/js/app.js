@@ -116,7 +116,7 @@
             if (elSelisih) {
                 elSelisih.textContent = formatRupiah(selisih);
                 elSelisih.classList.remove('text-success', 'text-danger', 'text-muted');
-                if (Math.abs(selisih) < 0.5) {
+                if (Math.abs(selisih) < 1) {
                     elSelisih.classList.add('text-success');
                 } else {
                     elSelisih.classList.add('text-danger');
@@ -125,7 +125,7 @@
 
             var note = document.getElementById('k7c-selisih-note');
             if (note) {
-                note.textContent = Math.abs(selisih) < 0.5
+                note.textContent = Math.abs(selisih) < 1
                     ? 'Saldo sesuai (tidak ada selisih).'
                     : 'Terdapat selisih ' + formatRupiah(Math.abs(selisih)) + '. Jelaskan pada kolom keterangan.';
             }
@@ -160,6 +160,7 @@
             var saldoBuku = Number(k7bForm.getAttribute('data-saldo-buku')) || 0;
             var jumlahKas = totalKertas + totalLogam + bank;
             var perbedaan = saldoBuku - jumlahKas;
+            if (Math.abs(perbedaan) < 1) { perbedaan = 0; }
 
             var setText = function (selector, text) {
                 var el = k7bForm.querySelector(selector);
@@ -172,14 +173,14 @@
             if (elPerbedaan) {
                 elPerbedaan.textContent = formatRupiah(perbedaan);
                 elPerbedaan.classList.remove('text-success', 'text-danger', 'text-muted');
-                elPerbedaan.classList.add(Math.abs(perbedaan) < 0.5 ? 'text-success' : 'text-danger');
+                elPerbedaan.classList.add(Math.abs(perbedaan) < 1 ? 'text-success' : 'text-danger');
             }
             var elSaldoKas = document.getElementById('k7b-saldo-kas');
             if (elSaldoKas) elSaldoKas.textContent = formatRupiah(jumlahKas);
 
             // Penjelasan perbedaan: otomatis mengikuti selisih, tetapi tetap bisa diedit manual.
             var elPenjelasan = k7bForm.querySelector('[data-k7b-penjelasan]');
-            var autoText = Math.abs(perbedaan) < 0.5
+            var autoText = Math.abs(perbedaan) < 1
                 ? 'Tidak ada perbedaan antara Saldo Buku dan Saldo Kas.'
                 : 'Terdapat perbedaan sebesar ' + formatRupiah(Math.abs(perbedaan)) + ' antara Saldo Buku dan Saldo Kas.';
             if (elPenjelasan) {

@@ -217,7 +217,7 @@
                             </div>
                             <div class="summary-line">
                                 <span><strong>Perbedaan (A - B)</strong></span>
-                                <strong data-k7b-perbedaan class="{{ abs($formulir['perbedaan']) < 0.5 ? 'text-success' : 'text-danger' }}">{{ \App\Support\Format::rupiah($formulir['perbedaan']) }}</strong>
+                                <strong data-k7b-perbedaan class="{{ abs($formulir['perbedaan']) < 1 ? 'text-success' : 'text-danger' }}">{{ \App\Support\Format::rupiah($formulir['perbedaan']) }}</strong>
                             </div>
                         </div>
 
@@ -340,7 +340,7 @@
                                             <span class="text-muted" title="Belum ada rincian uang fisik yang disimpan untuk bulan ini di formulir K7B">—</span>
                                         @endif
                                     </td>
-                                    <td class="num {{ abs((float) $row['selisih_pemeriksaan']) < 0.5 ? 'text-success' : 'text-danger' }}"
+                                    <td class="num {{ abs((float) $row['selisih_pemeriksaan']) < 1 ? 'text-success' : 'text-danger' }}"
                                         title="{{ $row['status_pemeriksaan'] === 'belum' ? 'Isi jumlah uang kertas & logam di formulir K7B bulan ini agar selisih menjadi 0' : 'Kas tunai menurut buku dikurangi jumlah pecahan yang diisi di K7B' }}">
                                         {{ \App\Support\Format::rupiah($row['selisih_pemeriksaan']) }}
                                     </td>
@@ -387,6 +387,7 @@
                         <span><strong>Selisih</strong> = Kas Tunai dikurangi Jumlah Pecahan; 0 berarti Cocok.</span>
                         <span><strong>Status</strong> = Belum diisi, Cocok, atau Perlu diperiksa.</span>
                         <span><strong>Pajak &amp; bunga</strong> (SSPD/bunga bank) tidak dihitung karena masuk dan disetor kembali dengan jumlah sama (netral).</span>
+                        <span style="flex-basis:100%;">Rumus lengkap dan bahan referensi: <a href="#dasar-referensi-k7b">Dasar Perhitungan &amp; Referensi Formulir BOS-K7b</a>.</span>
                     </div>
                 </div>
 
@@ -395,6 +396,7 @@
                     <span class="text-muted" style="font-size:12px;">Penerimaan &amp; pengeluaran dihitung dari transaksi BKU; saldo dari data tutup buku ARKAS.</span>
                 </div>
             </form>
+            @include('partials.referensi-k7b')
         @endif
     @endif
 @endsection

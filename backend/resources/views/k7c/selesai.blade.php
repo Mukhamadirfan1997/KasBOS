@@ -22,7 +22,7 @@
             <div class="summary-line"><span>Jumlah uang fisik</span><strong>{{ \App\Support\Format::rupiah($p->jumlah_uang_fisik) }}</strong></div>
             <div class="summary-line" style="border-top:1px dashed #cbd5e1;margin-top:6px;padding-top:8px;">
                 <span><strong>{{ (float) $p->selisih < 0 ? 'Kekurangan' : ((float) $p->selisih > 0 ? 'Kelebihan' : 'Selisih') }}</strong></span>
-                <strong class="{{ abs((float) $p->selisih) < 0.5 ? 'text-success' : 'text-danger' }}">{{ \App\Support\Format::rupiah(abs((float) $p->selisih)) }}</strong>
+                <strong class="{{ abs((float) $p->selisih) < 1 ? 'text-success' : 'text-danger' }}">{{ \App\Support\Format::rupiah(abs((float) $p->selisih)) }}</strong>
             </div>
         </div>
 
