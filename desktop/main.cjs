@@ -342,6 +342,31 @@ function findFreePort() {
   });
 }
 
+function waitForInstalledBackend(paths) {
+  const uiLog = path.join(paths.logDir, 'ui.log');
+  const ready = () =>
+    fs.existsSync(paths.phpExe) &&
+    fs.existsSync(path.join(paths.backendSource, 'artisan')) &&
+    fs.existsSync(path.join(paths.backendSource, 'vendor', 'autoload.php'));
+  if (ready()) return Promise.resolve(true);
+
+  appendLog(uiLog, `[${new Date().toISOString()}] berkas aplikasi belum lengkap; menunggu installer/pembaruan selesai`);
+  const deadline = Date.now() + 10 * 60 * 1000;
+  return new Promise((resolve) => {
+    const timer = setInterval(() => {
+      if (ready()) {
+        clearInterval(timer);
+        appendLog(uiLog, `[${new Date().toISOString()}] berkas aplikasi lengkap`);
+        resolve(true);
+      } else if (Date.now() >= deadline) {
+        clearInterval(timer);
+        appendLog(uiLog, `[${new Date().toISOString()}] menunggu berkas aplikasi melewati batas waktu`);
+        resolve(false);
+      }
+    }, 1000);
+  });
+}
+
 function appendLog(logPath, text) {
   try {
     fs.appendFileSync(logPath, String(text) + '\n', 'utf8');
@@ -1015,9 +1040,16 @@ async function installUpdate() {
     '$deadline = (Get-Date).AddMinutes(2)',
     'while ((Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 400 }',
     '$proc = Start-Process -FilePath $Installer -ArgumentList "/S" -PassThru',
-    'if ($proc) { $proc.WaitForExit(600000) | Out-Null }',
-    '$ok = Test-Path -LiteralPath $AppExe',
-    '$message = if ($ok) { "Pembaruan selesai dipasang." } else { "Installer selesai tetapi aplikasi tidak ditemukan." }',
+    '$exited = $false',
+    'if ($proc) {',
+    '  $waitUntil = (Get-Date).AddMinutes(30)',
+    '  while (-not $proc.HasExited -and (Get-Date) -lt $waitUntil) { Start-Sleep -Milliseconds 500 }',
+    '  $exited = $proc.HasExited',
+    '}',
+    '$phpExe = Join-Path (Split-Path -Parent $AppExe) "resources\\php\\php.exe"',
+    '$backendFiles = Join-Path (Split-Path -Parent $AppExe) "resources\\backend\\artisan"',
+    '$ok = $exited -and (Test-Path -LiteralPath $AppExe) -and (Test-Path -LiteralPath $phpExe) -and (Test-Path -LiteralPath $backendFiles)',
+    '$message = if (-not $exited) { "Installer masih berjalan setelah 30 menit. Tunggu hingga selesai lalu buka aplikasi kembali." } elseif ($ok) { "Pembaruan selesai dipasang." } else { "Installer selesai tetapi berkas aplikasi tidak lengkap." }',
     '$payload = @{ stage = $(if ($ok) { "done" } else { "failed" }); version = $Version; message = $message; finishedAt = (Get-Date).ToString("o") }',
     '$payload | ConvertTo-Json | Set-Content -LiteralPath $StatusFile -Encoding UTF8',
     'if ($ok) { Start-Process -FilePath $AppExe }',
@@ -1820,19 +1852,25 @@ if (!gotLock) {
       paths = resolvePaths();
       fs.mkdirSync(paths.logDir, { recursive: true });
 
+      if (!isDev) {
+        showSplash();
+        // Aplikasi bisa diluncurkan peluncur pembaruan sesaat sebelum installer
+        // selesai menyalin seluruh berkas (terutama runtime PHP & vendor).
+        // Tunggu sebentar alih-alih langsung menampilkan galat.
+        const backendReady = await waitForInstalledBackend(paths);
+        if (backendReady) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+        }
+      }
+
       if (!fs.existsSync(paths.backendSource)) {
         throw new Error('Folder backend aplikasi tidak ditemukan:\n' + paths.backendSource);
       }
-      const phpMissing = !isDev && !fs.existsSync(paths.phpExe);
-      if (phpMissing) {
+      if (!isDev && !fs.existsSync(paths.phpExe)) {
         throw new Error(
           'Runtime PHP bawaan tidak ditemukan:\n' + paths.phpExe +
           '\n\nPasang ulang aplikasi atau jalankan scripts\\build.ps1 untuk menyiapkan runtime.'
         );
-      }
-
-      if (!isDev) {
-        showSplash();
       }
 
       if (!isDev) {

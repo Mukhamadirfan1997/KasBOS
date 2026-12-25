@@ -189,6 +189,24 @@ pengguna. Data ARKAS tidak diubah.
 - Tes: 22 tes lulus / 149 assertion; `node --check backend/public/js/app.js`
   bersih.
 
+### 16. Pembaruan Tahan Installer Lambat (v1.1.6)
+- Ditemukan saat pembaruan 1.1.4 -> 1.1.5 di komputer pengguna: installer
+  NSIS butuh sekitar 12 menit (ribuan berkas backend + pemindaian antivirus),
+  sedangkan peluncur `install-update.ps1` hanya menunggu 10 menit
+  (`WaitForExit(600000)`) lalu menandai `done` dan membuka aplikasi terlalu
+  dini. Akibatnya aplikasi 1.1.5 tampil dengan galat "Runtime PHP bawaan tidak
+  ditemukan" padahal installer baru selesai 2 menit kemudian.
+- Perbaikan peluncur pembaruan: menunggu installer hingga 30 menit, lalu
+  memverifikasi `KasBOS.exe`, `resources\php\php.exe`, dan
+  `resources\backend\artisan` sebelum menandai `done` dan membuka aplikasi;
+  bila gagal/timeout ditulis status `failed` dengan pesan yang jelas.
+- Perbaikan aplikasi: bila dibuka saat berkas hasil ekstraksi installer belum
+  lengkap, main process menampilkan splash dan menunggu (hingga 10 menit)
+  sampai runtime PHP + backend tersedia sebelum melanjutkan, sehingga
+  pembaruan dari versi lama yang masih memakai peluncur lama tetap mulus.
+- Verifikasi di komputer pengguna: aplikasi 1.1.5 (diperbaiki manual dengan
+  membuka ulang) berjalan normal dan memuat panel referensi.
+
 ## Langkah Berikutnya (Usulan)
 - Uji coba instalasi bersih dan pembaruan dari v1.0.0 ke v1.1.0 di komputer
   pengguna.
